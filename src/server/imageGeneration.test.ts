@@ -91,7 +91,7 @@ test('the real script inserts a generated image using a local mock provider', as
 					quality: 'high',
 					size: '1536x1024',
 				})
-				assert.deepEqual((await store.getImage(result.imageId))?.bytes, Buffer.from(PNG))
+				assert.deepEqual((await store.getImage(result.imageId))?.bytes, PNG)
 				assert.equal(
 					(await store.getBoard()).shapes.filter((shape) => shape.type === 'image').length,
 					1,

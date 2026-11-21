@@ -32,11 +32,32 @@ import {
 import { createManagedIdentityAuth } from './managedIdentity.ts'
 import { createMossSession, executeMossTool } from './mossApi.ts'
 import { createMossProxy, MOSS_LOCAL_PATH, type MossRealtimeProxyOptions } from './mossProxy.ts'
+import type { RealtimeSocket } from './realtime.ts'
 import { parseRequestTarget } from './requestTarget.ts'
 import { createBoardStoreFromEnv } from './storage.ts'
 import { type BoardStore, LOCAL_TENANT, OperationError, type TenantStore } from './store.ts'
 import { tenantScopeFor } from './tenant.ts'
-import { Whiteboards } from './whiteboards.ts'
+import { extractWhiteboardToken, Whiteboards } from './whiteboards.ts'
+
+function wrapNodeWebSocket(ws: WebSocket): RealtimeSocket {
+	return {
+		get isOpen() {
+			return ws.readyState === WebSocket.OPEN
+		},
+		send(payload) {
+			ws.send(payload)
+		},
+		close(code, reason) {
+			ws.close(code, reason)
+		},
+		terminate() {
+			ws.terminate()
+		},
+		ping() {
+			ws.ping()
+		},
+	}
+}
 
 function parsePort(env: NodeJS.ProcessEnv): number {
 	const raw = env.MICO_PORT
@@ -347,15 +368,18 @@ export function createDaemon(
 		try {
 			const targetUrl = parseRequestTarget(req.url).url
 			const member = whiteboards.resolve(
-				req,
-				targetUrl,
+				extractWhiteboardToken(req.headers['x-mico-whiteboard'], targetUrl),
 				tenantScopeFor(
 					runtimeConfig.auth.mode === 'entra' ? auth.getSession(req) : undefined,
 					runtimeConfig.auth.mode,
 					meetingIdFromRequest(req, targetUrl),
 				).tenantId,
 			)
-			if (member) whiteboards.attachVoice(member, client)
+			if (member) {
+				const wrapped = wrapNodeWebSocket(client)
+				whiteboards.attachVoice(member, wrapped)
+				client.once('close', () => whiteboards.detachVoice(member, wrapped))
+			}
 		} catch {
 			client.close(1008, 'Whiteboard session expired')
 		}
@@ -681,7 +705,10 @@ export function createDaemon(
 				runtimeConfig.auth.mode,
 				meetingIdFromRequest(req, requestUrl),
 			).tenantId
-			const membership = whiteboards.resolve(req, requestUrl, owner)
+			const membership = whiteboards.resolve(
+				extractWhiteboardToken(req.headers['x-mico-whiteboard'], requestUrl),
+				owner,
+			)
 			if (isPath('api', 'whiteboards', 'join')) {
 				if (req.method !== 'POST') {
 					sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Use POST', origin)
@@ -1134,8 +1161,7 @@ export function createDaemon(
 		socket.on('error', () => socket.terminate())
 		const targetUrl = parseRequestTarget(req.url).url
 		const member = whiteboards.resolve(
-			req,
-			targetUrl,
+			extractWhiteboardToken(req.headers['x-mico-whiteboard'], targetUrl),
 			tenantScopeFor(
 				runtimeConfig.auth.mode === 'entra' ? auth.getSession(req) : undefined,
 				runtimeConfig.auth.mode,
@@ -1143,7 +1169,12 @@ export function createDaemon(
 			).tenantId,
 		)
 		if (member) {
-			whiteboards.attach(member, socket)
+			const wrapped = wrapNodeWebSocket(socket)
+			if (whiteboards.attach(member, wrapped)) {
+				socket.on('pong', () => whiteboards.handlePong(member))
+				socket.on('close', () => whiteboards.handleClose(member, wrapped))
+				socket.on('message', (data) => whiteboards.handleMessage(member, data.toString(), wrapped))
+			}
 		}
 		const socketScope = { tenantId: socketTenant.get(socket) ?? LOCAL_TENANT.tenantId }
 		const tenantStore = boards.forTenant(socketScope)
@@ -1208,7 +1239,10 @@ export function createDaemon(
 			meetingIdFromRequest(req, targetUrl),
 		).tenantId
 		try {
-			const member = whiteboards.resolve(req, targetUrl, tenantId)
+			const member = whiteboards.resolve(
+				extractWhiteboardToken(req.headers['x-mico-whiteboard'], targetUrl),
+				tenantId,
+			)
 			if (sharedVoice && !member)
 				throw new OperationError(403, 'WHITEBOARD_SESSION_REQUIRED', 'Join a whiteboard first')
 			if (
