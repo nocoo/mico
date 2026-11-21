@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createSqliteSql } from './sql.ts'
+import { createSqliteSql } from './sql-sqlite.ts'
 
 test('SQLite transaction rolls back reads, writes and CAS conflicts', async () => {
 	const directory = mkdtempSync(join(tmpdir(), 'mico-sql-'))

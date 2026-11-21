@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import type { Sql, SqlTransaction, SqlTransactionOptions } from './sql.ts'
-import { createSqliteSql } from './sql.ts'
+import { createSqliteSql } from './sql-sqlite.ts'
 import { BoardStore, LOCAL_TENANT, OperationError } from './store.ts'
 
 test('operations are atomic and delete cascades connectors', async () => {

@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer'
 import { overviewProjection } from '../shared/overview.ts'
 import { CANDY_LAYOUT, FRAME_FILL_PERCENT } from '../shared/palette.ts'
 import type { Shape } from '../shared/types.ts'
@@ -25,6 +24,15 @@ function escapeXml(value: string): string {
 		.replaceAll("'", '&apos;')
 }
 
+function encodeUtf8Base64(value: string): string {
+	const bytes = new TextEncoder().encode(value)
+	let binary = ''
+	for (let i = 0; i < bytes.length; i += 0x8000) {
+		binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+	}
+	return btoa(binary)
+}
+
 export function canvasPreview(shapes: Shape[]): string {
 	const projection = overviewProjection(shapes, {
 		width: PREVIEW_WIDTH,
@@ -44,5 +52,5 @@ export function canvasPreview(shapes: Shape[]): string {
 		.join('')
 	const background = `<rect width="${PREVIEW_WIDTH}" height="${PREVIEW_HEIGHT}" fill="${CANDY_LAYOUT.canvas}"/>`
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PREVIEW_WIDTH}" height="${PREVIEW_HEIGHT}" viewBox="0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}">${background}<rect x="0.5" y="0.5" width="${PREVIEW_WIDTH - 1}" height="${PREVIEW_HEIGHT - 1}" rx="6" fill="none" stroke="${CANDY_LAYOUT.border}"/>${content}</svg>`
-	return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+	return `data:image/svg+xml;base64,${encodeUtf8Base64(svg)}`
 }
