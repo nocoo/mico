@@ -131,14 +131,27 @@
 	stroke-width: 1.5;
 }
 
-.frame-identity .icon-button:hover:not(:disabled) {
+.frame-identity .icon-button[data-compact="true"],
+.frame-identity .canvas-actions .icon-button {
+	width: var(--control-compact);
+	height: var(--control-compact);
+	border-radius: 11px;
+}
+
+.frame-identity .icon-button[data-compact="true"] > svg,
+.frame-identity .canvas-actions .icon-button > svg {
+	width: var(--icon-small);
+	height: var(--icon-small);
+}
+
+.frame-identity .icon-button:hover:where(:not(:disabled)) {
 	background: var(--ui-well-2);
 	color: var(--ui-ink);
 	box-shadow: inset 0 1.5px 0 var(--ui-gloss);
 	translate: 0 -1px;
 }
 
-.frame-identity .icon-button:active:not(:disabled) {
+.frame-identity .icon-button:active:where(:not(:disabled)) {
 	scale: 0.9;
 	translate: 0;
 }
@@ -152,19 +165,6 @@
 		inset 0 0 0 1.5px color-mix(in oklch, var(--ui-accent) 58%, transparent),
 		inset 0 -8px 12px -9px color-mix(in oklch, var(--ui-accent) 38%, transparent),
 		0 8px 15px -10px color-mix(in oklch, var(--ui-accent) 62%, transparent);
-}
-
-.frame-identity .icon-button[data-compact="true"],
-.frame-identity .canvas-actions .icon-button {
-	width: var(--control-compact);
-	height: var(--control-compact);
-	border-radius: 11px;
-}
-
-.frame-identity .icon-button[data-compact="true"] > svg,
-.frame-identity .canvas-actions .icon-button > svg {
-	width: var(--icon-small);
-	height: var(--icon-small);
 }
 
 .frame-identity.canvas-panel {
