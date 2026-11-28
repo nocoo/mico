@@ -116,6 +116,15 @@
 	inline-size: 40px;
 }
 
+.toolbar-module .zoom-value {
+	inline-size: 52px;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--ui-ink);
+}
+
 .toolbar-module .icon-button > svg,
 .toolbar-module .text-button > svg {
 	position: relative;
@@ -124,6 +133,19 @@
 	block-size: 20px;
 	flex-shrink: 0;
 	stroke-width: 1.7;
+}
+
+.toolbar-module .icon-button:disabled {
+	opacity: 0.38;
+	cursor: default;
+	pointer-events: none;
+}
+
+.toolbar-module .icon-button:focus-visible,
+.toolbar-module .text-button:focus-visible,
+.toolbar-module .zoom-value:focus-visible {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 2px;
 }
 
 .toolbar-module .icon-button:hover:not(:disabled),
@@ -139,15 +161,6 @@
 .toolbar-module .zoom-value:active {
 	scale: 0.88;
 	translate: 0;
-}
-
-.toolbar-module .icon-button:focus-visible,
-.toolbar-module .text-button:focus-visible,
-.toolbar-module .zoom-value:focus-visible,
-.toolbar-module .segmented-control button:focus-visible,
-.toolbar-module .select-trigger:focus-visible:not([data-pointer-focus]) {
-	outline: 2px solid var(--ui-accent);
-	outline-offset: 2px;
 }
 
 .toolbar-module .tool-slot {
@@ -169,24 +182,9 @@
 		0 8px 16px -8px oklch(0.62 0.17 285 / 0.6);
 }
 
-.toolbar-module .zoom-value {
-	inline-size: 52px;
-	font-size: 12.5px;
-	font-variant-numeric: tabular-nums;
-	font-weight: 700;
-	line-height: 1;
-	color: var(--ui-ink);
-}
-
 .toolbar-module .delete-tool:hover:not(:disabled) {
 	color: var(--danger, oklch(0.63 0.2 20));
 	background: color-mix(in oklch, var(--danger, oklch(0.63 0.2 20)) 13%, transparent);
-}
-
-.toolbar-module .icon-button:disabled {
-	opacity: 0.38;
-	cursor: default;
-	pointer-events: none;
 }
 
 .toolbar-module .tool-options-wrap {
@@ -252,12 +250,17 @@
 		0 4px 8px -5px var(--ui-shadow);
 }
 
+.toolbar-module .segmented-control button + button {
+	margin-inline-start: 2px;
+}
+
 .toolbar-module .segmented-control button:active {
 	scale: 0.94;
 }
 
-.toolbar-module .segmented-control button + button {
-	margin-inline-start: 2px;
+.toolbar-module .segmented-control button:focus-visible {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 2px;
 }
 
 .toolbar-module .segmented-control button[aria-pressed="true"] {
@@ -294,7 +297,7 @@
 		inset 0 1px 0 var(--ui-gloss),
 		0 5px 10px -7px var(--ui-shadow);
 }
-.toolbar-module .text-options .select-trigger:hover:not(:disabled) {
+.toolbar-module .text-options .select-trigger:hover:where(:not(:disabled)) {
 	background: var(--ui-glass-strong);
 }
 
@@ -304,12 +307,17 @@
 	block-size: 12px;
 }
 
-.toolbar-module .text-options .select-trigger:focus-visible:not([data-pointer-focus]),
+.toolbar-module .text-options .select-trigger:focus-visible:where(:not([data-pointer-focus])),
 .toolbar-module .text-options .select-trigger[aria-expanded="true"] {
 	border-color: var(--ui-accent);
 	box-shadow:
 		inset 0 0 0 1px var(--ui-accent),
 		0 6px 12px -8px var(--ui-accent);
+}
+
+.toolbar-module .select-trigger:focus-visible:not([data-pointer-focus]) {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 2px;
 }
 
 body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"]) .select-content {
@@ -336,7 +344,7 @@ body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
 body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
 	.select-content
 	.select-item
-	> span:not(.rt-SelectItemIndicator) {
+	> span:where(:not(.rt-SelectItemIndicator)) {
 	display: flex;
 	align-items: center;
 	max-inline-size: 100%;

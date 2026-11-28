@@ -73,6 +73,12 @@
 		opacity 140ms ease;
 }
 
+.demo-name-save:disabled {
+	opacity: 0.42;
+	box-shadow: none;
+	cursor: default;
+}
+
 .demo-name-save:hover:not(:disabled) {
 	filter: saturate(1.08) brightness(1.04);
 	translate: 0 -1px;
@@ -80,12 +86,6 @@
 
 .demo-name-save:active:not(:disabled) {
 	transform: scale(0.97);
-}
-
-.demo-name-save:disabled {
-	opacity: 0.42;
-	box-shadow: none;
-	cursor: default;
 }
 
 .demo-presenter-toggle {
@@ -119,6 +119,16 @@
 		box-shadow var(--identity-motion-fast, 160ms) ease;
 }
 
+.demo-switch:focus-visible {
+	outline: var(--stroke-strong, 2px) solid var(--ui-accent);
+	outline-offset: 2px;
+}
+
+.demo-switch:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
 .demo-switch:hover:not(:disabled) {
 	border-color: color-mix(in oklch, var(--ui-accent) 30%, transparent);
 }
@@ -129,16 +139,6 @@
 	box-shadow:
 		inset 0 1.5px 0 oklch(1 0 0 / 0.45),
 		0 6px 12px -6px var(--ui-accent);
-}
-
-.demo-switch:focus-visible {
-	outline: var(--stroke-strong, 2px) solid var(--ui-accent);
-	outline-offset: 2px;
-}
-
-.demo-switch:disabled {
-	opacity: 0.45;
-	cursor: default;
 }
 
 .demo-switch-thumb {
@@ -178,6 +178,11 @@
 		transform 140ms ease;
 }
 
+.demo-secondary-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
 .demo-secondary-btn:hover:not(:disabled) {
 	background: linear-gradient(145deg, var(--ui-glass-strong), var(--ui-accent-soft));
 	box-shadow:
@@ -189,11 +194,6 @@
 
 .demo-secondary-btn:active:not(:disabled) {
 	transform: scale(0.97);
-}
-
-.demo-secondary-btn:disabled {
-	opacity: 0.45;
-	cursor: default;
 }
 
 .demo-error {

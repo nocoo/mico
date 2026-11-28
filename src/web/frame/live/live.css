@@ -52,17 +52,17 @@
 		background 180ms ease;
 }
 
+.live-topbar-mic:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
 .live-topbar-mic:hover:not(:disabled) {
 	filter: saturate(1.08) brightness(1.04);
 }
 
 .live-topbar-mic:active:not(:disabled) {
 	transform: scale(0.95);
-}
-
-.live-topbar-mic:disabled {
-	opacity: 0.45;
-	cursor: default;
 }
 
 .live-topbar-mic[aria-pressed="true"] {

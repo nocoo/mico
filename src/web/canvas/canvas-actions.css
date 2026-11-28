@@ -72,10 +72,6 @@
 	appearance: none;
 }
 
-.el-actions .act:not(:disabled):active {
-	scale: 0.96;
-}
-
 .el-actions .act:focus-visible {
 	outline: 2px solid var(--j-edge);
 	outline-offset: 2px;
@@ -84,6 +80,10 @@
 .el-actions .act:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
+}
+
+.el-actions .act:not(:disabled):active {
+	scale: 0.96;
 }
 
 .el-actions .act .box {
@@ -148,13 +148,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.el-actions .act:not(:disabled):active {
-		scale: 1;
-	}
-
 	.el-actions .act,
 	.el-actions .act .box,
 	.el-actions .act .box svg {
 		transition-duration: 0.01ms;
+	}
+
+	.el-actions .act:not(:disabled):active {
+		scale: 1;
 	}
 }

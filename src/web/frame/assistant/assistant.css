@@ -23,7 +23,6 @@
 	cursor: default;
 }
 
-.ai-assistant button:focus-visible:not([data-pointer-focus]),
 .ai-assistant textarea:focus-visible,
 .ai-assistant input:focus-visible,
 .ai-assistant select:focus-visible {
@@ -570,11 +569,11 @@
 	animation: ai-typing-dot 1s ease-in-out infinite;
 }
 
-.ai-assistant .ai-typing span:nth-child(2) {
+.ai-assistant .ai-typing span:where(:nth-child(2)) {
 	animation-delay: 150ms;
 }
 
-.ai-assistant .ai-typing span:nth-child(3) {
+.ai-assistant .ai-typing span:where(:nth-child(3)) {
 	animation-delay: 300ms;
 }
 
@@ -646,6 +645,20 @@
 		opacity 200ms var(--ui-ease);
 }
 
+.ai-assistant .lesson-button {
+	padding: 0 9px;
+}
+
+.ai-assistant .lesson-summary {
+	flex: 1;
+}
+
+.ai-assistant .ai-summary-button:disabled,
+.ai-assistant .lesson-summary:disabled,
+.ai-assistant .lesson-button:disabled {
+	opacity: 0.45;
+}
+
 .ai-assistant .ai-summary-button:hover,
 .ai-assistant .lesson-summary:hover:not(:disabled),
 .ai-assistant .lesson-button:hover:not(:disabled) {
@@ -661,12 +674,6 @@
 .ai-assistant .lesson-button:active:not(:disabled) {
 	scale: 0.94;
 	translate: 0;
-}
-
-.ai-assistant .ai-summary-button:disabled,
-.ai-assistant .lesson-summary:disabled,
-.ai-assistant .lesson-button:disabled {
-	opacity: 0.45;
 }
 
 .ai-assistant .ai-composer-shell {
@@ -731,14 +738,14 @@
 	color: oklch(1 0 0);
 }
 
-.ai-assistant .ai-send:hover:not(:disabled) {
-	filter: saturate(1.08) brightness(1.04);
-}
-
 .ai-assistant .ai-send:disabled {
 	background: var(--ui-well-2);
 	box-shadow: none;
 	color: var(--ui-ink-3);
+}
+
+.ai-assistant .ai-send:hover:not(:disabled) {
+	filter: saturate(1.08) brightness(1.04);
 }
 
 .ai-assistant .ai-send.ai-stop {
@@ -801,6 +808,11 @@
 	background: var(--ui-glass-strong);
 	color: var(--ai-danger);
 	font-weight: 600;
+}
+
+.ai-assistant button:focus-visible:not([data-pointer-focus]) {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 2px;
 }
 
 .ai-assistant .lesson,
@@ -893,7 +905,7 @@
 	margin-inline-end: auto;
 }
 
-.ai-assistant .lesson .select-trigger > span:first-child {
+.ai-assistant .lesson :where(.select-trigger) > span:where(:first-child) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -921,53 +933,6 @@
 .ai-assistant .lesson .select-trigger[aria-expanded="true"] > .rt-SelectIcon {
 	color: var(--ui-accent-ink);
 	rotate: 180deg;
-}
-
-.select-content.lesson-recording-menu {
-	inline-size: min(348px, calc(100vw - 28px));
-	min-inline-size: 0;
-	max-inline-size: calc(100vw - 28px);
-	padding: 4px;
-	border-radius: 14px;
-}
-
-.select-content.lesson-recording-menu .select-item {
-	min-block-size: 40px;
-	padding: 6px 10px;
-	border-radius: 10px;
-}
-
-.select-content.lesson-recording-menu .select-item[data-state="checked"],
-.select-content.lesson-recording-menu .select-item[data-highlighted][data-state="checked"] {
-	background: transparent;
-	box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--ui-accent) 62%, transparent);
-	color: var(--ui-ink);
-	font-weight: var(--weight-medium);
-}
-
-.select-content.lesson-recording-menu .select-item > span:not(.rt-SelectItemIndicator) {
-	display: -webkit-box;
-	max-inline-size: 100%;
-	overflow: hidden;
-	white-space: normal;
-	overflow-wrap: anywhere;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-}
-
-.select-content.ai-model-menu {
-	inline-size: min(340px, calc(100vw - 28px));
-	min-inline-size: 0;
-	max-inline-size: calc(100vw - 28px);
-}
-
-.select-content.ai-model-menu .select-item > span:not(.rt-SelectItemIndicator) {
-	display: -webkit-box;
-	overflow: hidden;
-	white-space: normal;
-	overflow-wrap: anywhere;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
 }
 
 .ai-assistant .lesson-meta {
@@ -1003,7 +968,7 @@
 	line-height: 16px;
 }
 
-.ai-assistant .lesson-status > span:nth-child(2) {
+.ai-assistant .lesson-status > span:where(:nth-child(2)) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1017,7 +982,7 @@
 	color: var(--ai-danger);
 }
 
-.ai-assistant .lesson-status[data-kind="error"] > span:nth-child(2) {
+.ai-assistant .lesson-status:where([data-kind="error"]) > span:where(:nth-child(2)) {
 	white-space: normal;
 }
 
@@ -1266,6 +1231,12 @@
 		translate 250ms var(--ui-ease);
 }
 
+.ai-assistant .lesson-primary:disabled {
+	background: var(--ui-well-2);
+	box-shadow: inset 0 0 0 1px var(--ui-hair);
+	color: var(--ui-ink-3);
+}
+
 .ai-assistant .lesson-primary:hover:not(:disabled) {
 	translate: 0 -1px;
 }
@@ -1275,24 +1246,10 @@
 	translate: 0;
 }
 
-.ai-assistant .lesson-primary:disabled {
-	background: var(--ui-well-2);
-	box-shadow: inset 0 0 0 1px var(--ui-hair);
-	color: var(--ui-ink-3);
-}
-
-.ai-assistant .lesson-button {
-	padding: 0 9px;
-}
-
 .ai-assistant .lesson-summary-row {
 	order: 8;
 	display: flex;
 	gap: 6px;
-}
-
-.ai-assistant .lesson-summary {
-	flex: 1;
 }
 
 .ai-assistant .lesson-metrics {
@@ -1347,6 +1304,53 @@
 	display: flex;
 	justify-content: space-between;
 	gap: 4px;
+}
+
+.select-content.lesson-recording-menu {
+	inline-size: min(348px, calc(100vw - 28px));
+	min-inline-size: 0;
+	max-inline-size: calc(100vw - 28px);
+	padding: 4px;
+	border-radius: 14px;
+}
+
+.select-content.lesson-recording-menu .select-item {
+	min-block-size: 40px;
+	padding: 6px 10px;
+	border-radius: 10px;
+}
+
+.select-content.lesson-recording-menu .select-item[data-state="checked"],
+.select-content.lesson-recording-menu .select-item[data-highlighted][data-state="checked"] {
+	background: transparent;
+	box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--ui-accent) 62%, transparent);
+	color: var(--ui-ink);
+	font-weight: var(--weight-medium);
+}
+
+.select-content.lesson-recording-menu .select-item > span:not(.rt-SelectItemIndicator) {
+	display: -webkit-box;
+	max-inline-size: 100%;
+	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.select-content.ai-model-menu {
+	inline-size: min(340px, calc(100vw - 28px));
+	min-inline-size: 0;
+	max-inline-size: calc(100vw - 28px);
+}
+
+.select-content.ai-model-menu .select-item > span:not(.rt-SelectItemIndicator) {
+	display: -webkit-box;
+	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 }
 
 .ai-assistant .lesson-sliders b {
