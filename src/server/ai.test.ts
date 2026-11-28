@@ -188,7 +188,7 @@ test('upsert_action_card preserves completion, omissions and explicit deletes sa
 			'note',
 		)
 
-		const schema = tools.upsert_action_card.inputSchema as {
+		const schema = tools.upsert_action_card.inputSchema as unknown as {
 			safeParse(value: unknown): { success: boolean }
 		}
 		assert.equal(
@@ -881,7 +881,9 @@ test('update_shapes validates palette colors and normalizes notes only', async (
 				{ id: 'pale-box', x: 780, y: 10, w: 160, h: 100, text: 'Pale box' },
 			],
 		})
-		const inputSchema = tools.update_shapes.inputSchema as { parse(input: unknown): unknown }
+		const inputSchema = tools.update_shapes.inputSchema as unknown as {
+			parse(input: unknown): unknown
+		}
 		const input = inputSchema.parse({
 			updates: [
 				{ id: 'pale-note', patch: { color: CANDY_TINTS.blue } },

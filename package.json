@@ -34,7 +34,7 @@
 		"@azure/identity": "4.14.1",
 		"@azure/msal-browser": "5.29.1",
 		"@radix-ui/themes": "3.3.0",
-		"ai": "7.0.155",
+		"ai": "7.0.183",
 		"bootstrap": "5.3.9",
 		"jose": "6.2.15",
 		"lucide-react": "1.62.0",
