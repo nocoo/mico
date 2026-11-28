@@ -141,26 +141,26 @@
 	pointer-events: none;
 }
 
-.toolbar-module .icon-button:hover:where(:not(:disabled)),
-.toolbar-module .text-button:hover:where(:not(:disabled)),
+.toolbar-module .icon-button:focus-visible,
+.toolbar-module .text-button:focus-visible,
+.toolbar-module .zoom-value:focus-visible {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 2px;
+}
+
+.toolbar-module .icon-button:hover:not(:disabled),
+.toolbar-module .text-button:hover:not(:disabled),
 .toolbar-module .zoom-value:hover {
 	background: var(--ui-well-2);
 	color: var(--ui-ink);
 	translate: 0 -1px;
 }
 
-.toolbar-module .icon-button:active:where(:not(:disabled)),
-.toolbar-module .text-button:active:where(:not(:disabled)),
+.toolbar-module .icon-button:active:not(:disabled),
+.toolbar-module .text-button:active:not(:disabled),
 .toolbar-module .zoom-value:active {
 	scale: 0.88;
 	translate: 0;
-}
-
-.toolbar-module .icon-button:focus-visible,
-.toolbar-module .text-button:focus-visible,
-.toolbar-module .zoom-value:focus-visible {
-	outline: 2px solid var(--ui-accent);
-	outline-offset: 2px;
 }
 
 .toolbar-module .tool-slot {
@@ -182,7 +182,7 @@
 		0 8px 16px -8px oklch(0.62 0.17 285 / 0.6);
 }
 
-.toolbar-module .delete-tool:hover:where(:not(:disabled)) {
+.toolbar-module .delete-tool:hover:not(:disabled) {
 	color: var(--danger, oklch(0.63 0.2 20));
 	background: color-mix(in oklch, var(--danger, oklch(0.63 0.2 20)) 13%, transparent);
 }

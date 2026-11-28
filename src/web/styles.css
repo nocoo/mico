@@ -240,8 +240,8 @@ svg {
 	width: var(--icon-small);
 	height: var(--icon-small);
 }
-.icon-button:hover:not(:disabled),
-.text-button:hover:not(:disabled) {
+.icon-button:hover:where(:not(:disabled)),
+.text-button:hover:where(:not(:disabled)) {
 	background: var(--surface-hover);
 	color: var(--ink);
 }
