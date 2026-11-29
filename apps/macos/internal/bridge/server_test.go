@@ -72,6 +72,7 @@ func TestOriginPolicy(t *testing.T) {
 		"http://127.0.0.1:27063",
 		"http://[::1]:7063",
 		"https://mico-app.wonderfulcoast-24f10e04.westus2.azurecontainerapps.io",
+		"https://mico.hexly.ai",
 		"https://mico.example.com",
 		"https://app.internal.test",
 	}
@@ -84,6 +85,7 @@ func TestOriginPolicy(t *testing.T) {
 	denied := []string{
 		"",
 		"http://mico-app.azurecontainerapps.io",
+		"http://mico.hexly.ai",
 		"https://azurecontainerapps.io",
 		"https://evil.example.com",
 		"https://mico.example.com/path",

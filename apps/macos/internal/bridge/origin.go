@@ -53,6 +53,9 @@ func (p *OriginPolicy) Allowed(origin string) bool {
 	if scheme == "https" && strings.HasSuffix(host, ".azurecontainerapps.io") && len(host) > len(".azurecontainerapps.io") {
 		return true
 	}
+	if scheme == "https" && host == "mico.hexly.ai" {
+		return true
+	}
 	if p != nil {
 		key := scheme + "://" + strings.ToLower(u.Host)
 		if _, ok := p.extraExact[key]; ok {
