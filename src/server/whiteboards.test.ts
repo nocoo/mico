@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
-import type { RealtimeSocket, RoomScheduler } from './realtime.ts'
+import { createNodeTimerScheduler, type RealtimeSocket, type RoomScheduler } from './realtime.ts'
 import { extractWhiteboardToken, Whiteboards } from './whiteboards.ts'
 
 interface FakeSocket extends RealtimeSocket {
@@ -183,4 +183,29 @@ test('Whiteboards snapshotState and restoreState preserve active presenter acros
 	const latestPresence = JSON.parse(rewrappedBob.sent.at(-1) ?? '{}') as { presenterId?: string }
 	assert.equal(latestPresence.presenterId, bob.member.id)
 	restored.close()
+})
+
+test('createNodeTimerScheduler schedules, reschedules, cancels, and clears timeouts', async () => {
+	const scheduler = createNodeTimerScheduler()
+	let calls = 0
+	scheduler.schedule('room-a', 15, () => {
+		calls += 1
+	})
+	scheduler.schedule('room-a', 15, () => {
+		calls += 10
+	})
+	scheduler.schedule('room-b', 15, () => {
+		calls += 100
+	})
+	scheduler.cancel('room-b')
+	scheduler.cancel('missing')
+	await new Promise((resolve) => setTimeout(resolve, 45))
+	assert.equal(calls, 10)
+
+	scheduler.schedule('room-c', 50, () => {
+		calls += 1000
+	})
+	scheduler.clear?.()
+	await new Promise((resolve) => setTimeout(resolve, 65))
+	assert.equal(calls, 10)
 })

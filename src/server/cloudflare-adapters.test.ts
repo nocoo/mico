@@ -142,3 +142,40 @@ test('createDoSqliteSql preserves interactive rollback, CAS changes count, and R
 		db.close()
 	}
 })
+
+test('createDoSqliteSql and createR2BlobStore direct methods handle edge cases cleanly', async () => {
+	const { storage, db } = createFakeDoStorage()
+	const { bucket, objects } = createFakeR2Bucket()
+	const sql = createDoSqliteSql(storage)
+	const blobs = createR2BlobStore(bucket)
+
+	try {
+		assert.equal(await sql.hasTable('items'), false)
+		await sql.exec('CREATE TABLE items (id TEXT PRIMARY KEY, count INTEGER);')
+		assert.equal(await sql.hasTable('items'), true)
+		assert.equal(await sql.run('INSERT INTO items (id, count) VALUES (?, ?)', ['a', 1]), 1)
+		const row = await sql.get<{ id: string; count: number }>('SELECT * FROM items WHERE id = ?', [
+			'a',
+		])
+		assert.deepEqual(row ? { ...row } : undefined, { id: 'a', count: 1 })
+		assert.equal(await sql.get('SELECT * FROM items WHERE id = ?', ['missing']), undefined)
+		const rows = await sql.all<{ id: string }>('SELECT id FROM items')
+		assert.deepEqual(
+			rows.map((item) => ({ ...item })),
+			[{ id: 'a' }],
+		)
+		await sql.close()
+
+		assert.equal(await blobs.get('missing/key'), undefined)
+		await bucket.put('raw/no-meta', new Uint8Array([1, 2]))
+		const fallback = await blobs.get('raw/no-meta')
+		assert.deepEqual(fallback, {
+			bytes: new Uint8Array([1, 2]),
+			contentType: 'application/octet-stream',
+		})
+		await blobs.delete('raw/no-meta')
+		assert.equal(objects.has('raw/no-meta'), false)
+	} finally {
+		db.close()
+	}
+})

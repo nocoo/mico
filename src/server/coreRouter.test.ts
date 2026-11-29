@@ -8,7 +8,17 @@ import { loadRuntimeConfig } from '../shared/runtime.ts'
 import type { CanvasSnapshot } from '../shared/types.ts'
 import type { WhiteboardSession } from '../shared/whiteboards.ts'
 import { createMemoryBlobStore } from './blob.ts'
-import { handleCoreBoardRequest, isCoreBoardPath, knownApiPath } from './coreRouter.ts'
+import {
+	detectImageType,
+	errorToResponse,
+	handleCoreBoardRequest,
+	isCoreBoardPath,
+	knownApiPath,
+	MAX_IMAGE_BYTES,
+	MAX_JSON_BYTES,
+	parseJsonBytes,
+	readJsonRequest,
+} from './coreRouter.ts'
 import { createSqliteSql } from './sql-sqlite.ts'
 import { CoreBoardStore, DEMO_TENANT } from './store-core.ts'
 import { extractWhiteboardToken, type Membership, Whiteboards } from './whiteboards.ts'
@@ -185,10 +195,271 @@ test('handleCoreBoardRequest runs full demo board, canvas, permission, and image
 		)
 		assert.equal(badUpload.status, 415)
 
+		// Presenter grants permissions, reads state/board/canvases, renames, switches, and deletes canvas
+		const participantId = presenter.member.participantId as string
+		const permRes = await dispatchOrFail(
+			new Request(`https://mico.hexly.ai/api/canvases/${created.createdCanvasId}/permissions`, {
+				method: 'PUT',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-Mico-Whiteboard': presenter.token,
+				},
+				body: JSON.stringify({ participantId, allowed: true }),
+			}),
+		)
+		assert.equal(permRes.status, 200)
+
+		assert.equal((await dispatchOrFail(new Request('https://mico.hexly.ai/api/state'))).status, 200)
+		assert.equal((await dispatchOrFail(new Request('https://mico.hexly.ai/api/board'))).status, 200)
+		assert.equal(
+			(await dispatchOrFail(new Request('https://mico.hexly.ai/api/canvases'))).status,
+			200,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request(`https://mico.hexly.ai/api/canvases/${created.createdCanvasId}`),
+				)
+			).status,
+			200,
+		)
+
+		const renameRes = await dispatchOrFail(
+			new Request(`https://mico.hexly.ai/api/canvases/${created.createdCanvasId}`, {
+				method: 'PATCH',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-Mico-Whiteboard': presenter.token,
+				},
+				body: JSON.stringify({ name: 'Renamed' }),
+			}),
+		)
+		assert.equal(renameRes.status, 200)
+
+		const activateRes = await dispatchOrFail(
+			new Request('https://mico.hexly.ai/api/active-canvas', {
+				method: 'PUT',
+				headers: {
+					'Content-Type': 'application/json',
+					'X-Mico-Whiteboard': presenter.token,
+				},
+				body: JSON.stringify({ id: created.createdCanvasId }),
+			}),
+		)
+		assert.equal(activateRes.status, 200)
+
+		const deleteRes = await dispatchOrFail(
+			new Request(`https://mico.hexly.ai/api/canvases/${created.createdCanvasId}`, {
+				method: 'DELETE',
+				headers: { 'X-Mico-Whiteboard': presenter.token },
+			}),
+		)
+		assert.equal(deleteRes.status, 200)
+
+		// 405 Method Not Allowed & validation branches
+		const methodChecks: Array<[string, string]> = [
+			['/api/whiteboards/join', 'GET'],
+			['/api/state', 'POST'],
+			['/api/board', 'POST'],
+			['/api/images', 'GET'],
+			[`/api/images/${imageId}`, 'POST'],
+			['/api/canvases', 'DELETE'],
+			[`/api/canvases/${created.createdCanvasId}`, 'POST'],
+			[`/api/canvases/${created.createdCanvasId}/permissions`, 'GET'],
+			['/api/active-canvas', 'GET'],
+			['/api/operations', 'GET'],
+		]
+		for (const [path, method] of methodChecks) {
+			const res = await dispatchOrFail(new Request(`https://mico.hexly.ai${path}`, { method }))
+			assert.equal(res.status, 405, `${method} ${path}`)
+		}
+
+		// Missing image 404, unsupported content-type 415, corrupt image signature 415
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/images/00000000-0000-4000-8000-000000000000'),
+				)
+			).status,
+			404,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/images', {
+						method: 'POST',
+						headers: { 'Content-Type': 'text/plain' },
+						body: png,
+					}),
+				)
+			).status,
+			415,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/images', {
+						method: 'POST',
+						headers: { 'Content-Type': 'image/png' },
+						body: new Uint8Array([1, 2, 3, 4]),
+					}),
+				)
+			).status,
+			415,
+		)
+
+		// Validation 400s
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/canvases', {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-Mico-Whiteboard': presenter.token,
+						},
+						body: '[]',
+					}),
+				)
+			).status,
+			400,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/canvases', {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-Mico-Whiteboard': presenter.token,
+						},
+						body: JSON.stringify({ activate: 'yes' }),
+					}),
+				)
+			).status,
+			400,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request('https://mico.hexly.ai/api/active-canvas', {
+						method: 'PUT',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-Mico-Whiteboard': presenter.token,
+						},
+						body: JSON.stringify({ id: 123 }),
+					}),
+				)
+			).status,
+			400,
+		)
+		assert.equal(
+			(
+				await dispatchOrFail(
+					new Request(`https://mico.hexly.ai/api/canvases/${created.createdCanvasId}/permissions`, {
+						method: 'PUT',
+						headers: {
+							'Content-Type': 'application/json',
+							'X-Mico-Whiteboard': presenter.token,
+						},
+						body: JSON.stringify({ participantId: 123, allowed: true }),
+					}),
+				)
+			).status,
+			400,
+		)
+
 		assert.ok(broadcasts.length >= 2)
 	} finally {
 		whiteboards.close()
 		await boards.close()
 		rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test('coreRouter helpers validate signatures, body limits, JSON parsing, non-demo permissions, and 500 fallback', async () => {
+	assert.equal(detectImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg')
+	assert.equal(detectImageType(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x37, 0x61])), 'image/gif')
+	assert.equal(detectImageType(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])), 'image/gif')
+	assert.equal(
+		detectImageType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])),
+		'image/webp',
+	)
+	assert.equal(detectImageType(new Uint8Array([1, 2, 3])), undefined)
+
+	assert.equal(parseJsonBytes(new Uint8Array(0)), undefined)
+	assert.throws(() => parseJsonBytes(new TextEncoder().encode('{bad json')))
+
+	await assert.rejects(() =>
+		readJsonRequest(
+			new Request('https://mico.hexly.ai/api/operations', {
+				method: 'POST',
+				headers: { 'Content-Length': String(MAX_IMAGE_BYTES + 1) },
+				body: 'x',
+			}),
+		),
+	)
+
+	const hugeNonRestore = new Uint8Array(MAX_JSON_BYTES + 8)
+	hugeNonRestore.fill(0x20)
+	hugeNonRestore.set(new TextEncoder().encode('{"operations":[]}'), 0)
+	await assert.rejects(() =>
+		readJsonRequest(
+			new Request('https://mico.hexly.ai/api/operations', {
+				method: 'POST',
+				body: hugeNonRestore,
+			}),
+			true,
+		),
+	)
+
+	const hugeRestore = JSON.stringify({
+		expectedRevision: 0,
+		operations: [{ type: 'restore', shape: { id: '1' }, index: 0 }],
+	}).padEnd(MAX_JSON_BYTES + 64, ' ')
+	const parsedRestore = (await readJsonRequest(
+		new Request('https://mico.hexly.ai/api/operations', {
+			method: 'POST',
+			body: hugeRestore,
+		}),
+		true,
+	)) as { expectedRevision: number }
+	assert.equal(parsedRestore.expectedRevision, 0)
+
+	const nonDemoDir = mkdtempSync(join(tmpdir(), 'mico-core-nondemo-'))
+	const boards = new CoreBoardStore({ sql: createSqliteSql(join(nonDemoDir, 'board.sqlite')) })
+	const whiteboards = new Whiteboards({ heartbeatIntervalMs: 0 })
+	try {
+		const res = await handleCoreBoardRequest(
+			new Request('https://mico.hexly.ai/api/canvases/main/permissions', { method: 'PUT' }),
+			{
+				runtimeConfig: loadRuntimeConfig({ MICO_AUTH_MODE: 'none' }),
+				store: boards.forTenant(DEMO_TENANT),
+				whiteboards,
+				membership: undefined,
+				tenantId: 'local',
+				broadcast: () => undefined,
+				includePreviews: true,
+			},
+		)
+		assert.equal(res?.status, 404)
+	} finally {
+		whiteboards.close()
+		await boards.close()
+		rmSync(nonDemoDir, { recursive: true, force: true })
+	}
+
+	const prevError = console.error
+	console.error = () => undefined
+	try {
+		const errRes = errorToResponse(new Error('unexpected failure'), 'https://mico.hexly.ai')
+		assert.equal(errRes.status, 500)
+		assert.deepEqual(await errRes.json(), {
+			error: 'INTERNAL_ERROR',
+			message: 'Internal server error',
+		})
+	} finally {
+		console.error = prevError
 	}
 })
