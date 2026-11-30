@@ -24,6 +24,10 @@ export const en = {
 	},
 	identity: {
 		canvases: 'Canvases',
+		github: 'mico on GitHub',
+		githubLabel: 'Open mico on GitHub in a new tab',
+		hexly: 'mico on hexly.ai',
+		hexlyLabel: 'Open mico on hexly.ai in a new tab',
 		newCanvas: 'New canvas',
 		untitledCanvas: 'Untitled canvas',
 		openCanvas: (name: string) => `Open canvas ${name}`,

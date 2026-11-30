@@ -26,6 +26,10 @@ export const zh: I18nMessages = {
 	},
 	identity: {
 		canvases: '画布列表',
+		github: 'GitHub 仓库',
+		githubLabel: '在新标签页打开 mico 的 GitHub 仓库',
+		hexly: '在 hexly.ai 查看 mico',
+		hexlyLabel: '在新标签页打开 hexly.ai 上的 mico',
 		newCanvas: '新建画布',
 		untitledCanvas: '未命名画布',
 		openCanvas: (name: string) => `打开画布 ${name}`,
