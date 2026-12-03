@@ -36,13 +36,13 @@
 		"@radix-ui/themes": "3.3.0",
 		"ai": "7.0.183",
 		"bootstrap": "5.3.9",
-		"jose": "6.2.18",
+		"jose": "6.2.19",
 		"lucide-react": "1.62.0",
 		"pg": "^8.23.1",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"serve-static": "2.2.1",
-		"ws": "^8.23.0",
+		"ws": "^8.23.1",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
