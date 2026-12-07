@@ -48,7 +48,7 @@
 	"devDependencies": {
 		"@ai-sdk/provider": "4.0.39",
 		"@biomejs/biome": "^2.6.10",
-		"@playwright/test": "1.65.1",
+		"@playwright/test": "1.65.2",
 		"@types/node": "^26.6.11",
 		"@types/pg": "^8.23.1",
 		"@types/react": "^19.3.3",
