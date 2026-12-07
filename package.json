@@ -28,7 +28,7 @@
 		"hooks:install": "sh scripts/install-hooks.sh"
 	},
 	"dependencies": {
-		"@ai-sdk/azure": "4.0.133",
+		"@ai-sdk/azure": "4.0.138",
 		"@ai-sdk/openai-compatible": "3.0.96",
 		"@ai-sdk/react": "4.0.196",
 		"@azure/identity": "4.14.1",
