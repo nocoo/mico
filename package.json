@@ -32,7 +32,7 @@
 		"@ai-sdk/openai-compatible": "3.0.96",
 		"@ai-sdk/react": "4.0.188",
 		"@azure/identity": "4.14.1",
-		"@azure/msal-browser": "5.30.0",
+		"@azure/msal-browser": "5.31.0",
 		"@radix-ui/themes": "3.3.0",
 		"ai": "7.0.183",
 		"bootstrap": "5.3.9",
