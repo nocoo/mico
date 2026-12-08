@@ -226,7 +226,7 @@ pnpm build
 pnpm hooks:install    # 一次性：把 core.hooksPath 指向 .githooks
 ```
 
-推送和 PR 会触发 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：它按 System0 槽位调用 base-ci 的 `quality.yml`（钉完整提交 SHA），分支保护只需要 `quality / Z1: Gate` 一个检查。
+推送和 PR 会触发 [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml)：它调用 [`.github/workflows/quality-slots.yml`](.github/workflows/quality-slots.yml) 按 System1 槽位执行质检并在 `main` 推送后自动部署，分支保护只需要 `quality / Z1: Gate` 一个检查。
 
 测试分层、隔离规则、Agent API 契约和覆盖范围见 [`docs/testing.md`](docs/testing.md)。
 

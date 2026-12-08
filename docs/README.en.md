@@ -227,7 +227,7 @@ pnpm build
 pnpm hooks:install     # once per clone: point core.hooksPath at .githooks
 ```
 
-Pushes and pull requests run [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml), which calls base-ci's `quality.yml` (pinned to a full commit SHA) per System0 slot; branch protection only needs `quality / Z1: Gate`.
+Pushes and pull requests run [`../.github/workflows/pipeline.yml`](../.github/workflows/pipeline.yml), which calls [`../.github/workflows/quality-slots.yml`](../.github/workflows/quality-slots.yml) per System1 slot and deploys on `main` push; branch protection only needs `quality / Z1: Gate`.
 
 Testing layers, isolation rules, the agent API contract and the coverage map live in [`testing.md`](testing.md).
 
