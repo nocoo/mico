@@ -1,7 +1,7 @@
 ---
 
 name: mico-ai-eval
-description: Run and analyze Mico's layered AI pipeline evaluation (L1 tool schemas and concurrency, L2 static KV-cache prefix and anchor-preserving board digest, L3 chunk-aligned long-session compaction, L4 Live VAD and adaptive queue lag, L5 multi-topic swimlanes and summary rubrics). Use for AI prompt tuning, tool optimization, long-session latency benchmarking, or multi-topic summary validation.
+description: "Run and analyze Mico's layered L1-L5 AI pipeline evals for prompts, tools, compaction, VAD, and summaries."
 ---
 
 # Mico AI pipeline evaluation

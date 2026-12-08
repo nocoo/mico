@@ -1,7 +1,7 @@
 ---
 
 name: mico-deploy
-description: Publish or update Mico's hosted container, currently the Azure Container Apps preview. Use for deploying Mico, publishing its website, Azure preview releases, or verifying a hosted update. Covers isolated checks, external environment configuration, digest-pinned images and real acceptance; does not implicitly push Git or publish a GitHub release.
+description: "Deploy or verify Mico's hosted Azure Container Apps preview with isolated checks and digest-pinned images."
 ---
 
 # Mico deployment

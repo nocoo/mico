@@ -1,7 +1,7 @@
 ---
 
 name: mico-canvas-eval
-description: Evaluate Mico's AI canvas using independent coding agents, isolated boards, school-subject drawing tasks, screenshots and before/after comparisons. Use for canvas evaluations, AI drawing benchmarks, or investigating canvas API and rendering usability.
+description: "Run isolated coding-agent canvas drawing benchmarks, geometry checks, and screenshot reviews for Mico."
 ---
 
 # Mico canvas evaluation
