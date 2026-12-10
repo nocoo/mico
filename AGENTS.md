@@ -8,6 +8,7 @@ Docs: [README](README.md) · [Testing & API](docs/testing.md) · [Deployment](do
 - Dependencies: use `pnpm install --frozen-lockfile` only; plain installs via local mirrors rewrite `pnpm-lock.yaml` and fail CI supply-chain checks.
 - Hooks: run `pnpm hooks:install` once per clone to point `core.hooksPath` to `.githooks/`.
 - Local dev: `pnpm dev` (`https://mico.dev.hexly.ai` → `127.0.0.1:7063`) and `pnpm daemon` (`127.0.0.1:37063`); local env variable names live in `.env.example`.
+- Cloudflare Worker (`cloudflare.config.ts`, Build Output v1 under `.cloudflare/output/v1/workers/default/`): `pnpm run cf:dev` (`cf dev`), `pnpm run cf:typegen` (`cf workers types`), `pnpm run cf:build` (`cf build`), `pnpm run cf:deploy:check` (`cf deploy --prebuilt --dry-run`), and `pnpm run cf:deploy` (`cf deploy --prebuilt`). Plain `pnpm dev` / `pnpm build` stay on the Node/Docker SPA pipeline (`dist/`).
 - Tests: `pnpm test:unit` (L1), `pnpm test:integration` (L3), `pnpm test:e2e` (L4); never start a dev server before Playwright (it manages its own fixture).
 - Container smoke: `node scripts/container-smoke.ts` supports `apple/container` without Docker Desktop (`MICO_CONTAINER_CLI`, `MICO_CONTAINER_DNS`, `crane`).
 

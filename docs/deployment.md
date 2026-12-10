@@ -4,13 +4,13 @@ Mico has one Node.js container runtime. Hosting provider, authentication and AI 
 
 ## Choose a host
 
-| Option                             | Current path                                                                          | Data and operational trade-offs                                                                                                                                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local Docker                       | `docker compose up --build -d --wait`; [guide](docker.md)                             | Loopback only. Named volumes retain SQLite and local settings.                                                                                                                                                                                                                                    |
-| Azure Container Apps               | [Azure preview guide](deployment-azure.md), automated provision/build/deploy          | HTTPS, ACR and managed-identity image pull. The cloud preview uses ephemeral SQLite and one replica; Chat/MAI can be enabled with managed identity, while MOSS stays disabled.                                                                                                                    |
-| VM or another container host       | Run the same image behind an HTTPS reverse proxy; set the environment below           | A local persistent disk can retain SQLite. Operator owns TLS termination, updates and backups. No Azure-specific application changes required.                                                                                                                                                    |
-| Cloudflare in front of a container | Proxy the public hostname to an existing container host, or use a Tunnel to that host | The container still runs Node and owns SQLite. Configure its canonical HTTPS origin; prevent any unintended alternate-origin access. No Cloudflare automation or acceptance test is included yet.                                                                                                 |
-| Cloudflare Workers + DO + R2       | [Cloudflare guide](#cloudflare-workers--durable-objects--r2); `wrangler deploy`       | Serves static assets at the edge and routes board state, presence WebSockets (`Hibernation` + `Alarm`), and image blobs to a single global SQLite-backed Durable Object (`demo`) + R2 bucket. Zero idle compute cost when inactive; `MICO_AI_ENABLED=false` works out of the box without AI keys. |
+| Option                             | Current path                                                                                            | Data and operational trade-offs                                                                                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local Docker                       | `docker compose up --build -d --wait`; [guide](docker.md)                                               | Loopback only. Named volumes retain SQLite and local settings.                                                                                                                                                                                                                                    |
+| Azure Container Apps               | [Azure preview guide](deployment-azure.md), automated provision/build/deploy                            | HTTPS, ACR and managed-identity image pull. The cloud preview uses ephemeral SQLite and one replica; Chat/MAI can be enabled with managed identity, while MOSS stays disabled.                                                                                                                    |
+| VM or another container host       | Run the same image behind an HTTPS reverse proxy; set the environment below                             | A local persistent disk can retain SQLite. Operator owns TLS termination, updates and backups. No Azure-specific application changes required.                                                                                                                                                    |
+| Cloudflare in front of a container | Proxy the public hostname to an existing container host, or use a Tunnel to that host                   | The container still runs Node and owns SQLite. Configure its canonical HTTPS origin; prevent any unintended alternate-origin access. No Cloudflare automation or acceptance test is included yet.                                                                                                 |
+| Cloudflare Workers + DO + R2       | [Cloudflare guide](#cloudflare-workers--durable-objects--r2); `pnpm run cf:build && pnpm run cf:deploy` | Serves static assets at the edge and routes board state, presence WebSockets (`Hibernation` + `Alarm`), and image blobs to a single global SQLite-backed Durable Object (`demo`) + R2 bucket. Zero idle compute cost when inactive; `MICO_AI_ENABLED=false` works out of the box without AI keys. |
 
 A successful Azure deployment does not establish support for untested providers. Do not copy Azure infrastructure settings into application code to add another host.
 
@@ -81,13 +81,13 @@ Local automated tests use mock identity keys and isolated databases; they do not
 
 ## Cloudflare Workers + Durable Objects + R2
 
-`wrangler.jsonc` configures a Cloudflare-native deployment (`src/cloudflare/worker.ts` + `BoardDurableObject` in `src/cloudflare/boardDo.ts`) backed by:
+`cloudflare.config.ts` configures a Cloudflare-native deployment (`src/cloudflare/worker.ts` + `BoardDurableObject` in `src/cloudflare/boardDo.ts`) built with `cf@1.0.0` + `@cloudflare/vite-plugin@2.0.0` into `.cloudflare/output/v1/workers/default/` and backed by:
 
-- **Workers Static Assets** for the built `./dist` SPA bundle (`not_found_handling = "single-page-application"`).
+- **Workers Static Assets** for the built SPA bundle (`notFoundHandling: 'single-page-application'`).
 - **Single SQLite-backed Durable Object (`demo`)** using `createDoSqliteSql` (`src/server/sql-do.ts`) for interactive SQLite transaction rollback, and `Whiteboards` with `heartbeatIntervalMs: 0`, WebSocket Hibernation (`ctx.acceptWebSocket` + auto-response `ping`/`pong`), and DO Alarms (active only while a presenter handoff request is pending) so idle boards consume zero compute.
 - **R2 (`IMAGES`)** via `createR2BlobStore` (`src/server/blob-r2.ts`) for uploaded images.
 
-Default Cloudflare configuration (`wrangler.jsonc` `vars`):
+Default Cloudflare configuration (`cloudflare.config.ts` `worker.env`):
 
 - `MICO_RUNTIME=deploy`, `MICO_AUTH_MODE=demo`, `MICO_AI_ENABLED=false`, `MICO_MOSS_ENABLED=false`, `MICO_EPHEMERAL=false`, `MICO_PUBLIC_ORIGIN=https://mico.hexly.ai`.
 - Stateless endpoints (`/api/live`, `/api/runtime`, `/api/auth/session`, `/api/auth/logout`, `OPTIONS`, and disabled `/api/ai/*` or `/api/moss/*`) respond directly in the Worker without waking the Durable Object.
@@ -96,6 +96,7 @@ Default Cloudflare configuration (`wrangler.jsonc` `vars`):
 Build and verify locally before deploying:
 
 ```sh
-pnpm build
-wrangler dev --local --ip 127.0.0.1 --port 28787 --infer-origin-from-routes=false
+pnpm run cf:build
+pnpm run cf:deploy:check
+pnpm run cf:dev -- --host 127.0.0.1 --port 28787 --strictPort
 ```

@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .mico/
-.wrangler/
+.cloudflare/
 playwright-report/
 test-results/
 

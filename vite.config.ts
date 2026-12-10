@@ -1,3 +1,4 @@
+import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { loadAiConfig, runtimeMode } from './src/server/aiConfig.ts'
@@ -27,6 +28,11 @@ export function micoViteConfig() {
 }
 
 export default defineConfig(({ mode }) => {
+	if (process.env.CLOUDFLARE_CF_AUTH === 'true') {
+		return {
+			plugins: [react(), cloudflare()],
+		}
+	}
 	const runtime = runtimeMode()
 	const env = runtime === 'deploy' ? process.env : loadEnv(mode, process.cwd(), '')
 	if (runtimeMode(env) !== runtime) {

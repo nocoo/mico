@@ -1,2 +1,6 @@
 overrides:
   "@ai-sdk/provider": 4.0.40
+
+allowBuilds:
+  esbuild: true
+  workerd: true
