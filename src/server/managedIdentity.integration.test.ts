@@ -95,6 +95,10 @@ test('MAI queues session.update while Larky upstream is connecting and forwards 
 })
 
 test('MAI closes a bounded connecting backlog with 1013 and closes upstream on client disconnect', async () => {
+	let resolveUpstreamClosed!: () => void
+	const upstreamClosed = new Promise<void>((resolve) => {
+		resolveUpstreamClosed = resolve
+	})
 	class PendingUpstream extends EventEmitter {
 		readyState: number = WebSocket.CONNECTING
 		bufferedAmount = 0
@@ -102,10 +106,12 @@ test('MAI closes a bounded connecting backlog with 1013 and closes upstream on c
 		close(): void {
 			this.closed = true
 			this.readyState = WebSocket.CLOSED
+			resolveUpstreamClosed()
 		}
 		terminate(): void {
 			this.closed = true
 			this.readyState = WebSocket.CLOSED
+			resolveUpstreamClosed()
 		}
 	}
 	let upstream: PendingUpstream | undefined
@@ -134,6 +140,17 @@ test('MAI closes a bounded connecting backlog with 1013 and closes upstream on c
 		client.send('{"type":"input_audio_buffer.append"}')
 		const [code] = await closed
 		assert.equal(code, 1013)
+		let timer: ReturnType<typeof setTimeout> | undefined
+		try {
+			await Promise.race([
+				upstreamClosed,
+				new Promise<never>((_, reject) => {
+					timer = setTimeout(() => reject(new Error('Timed out waiting for upstream close')), 5000)
+				}),
+			])
+		} finally {
+			clearTimeout(timer)
+		}
 		assert.equal(upstream?.closed, true)
 	} finally {
 		client.terminate()
