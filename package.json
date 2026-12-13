@@ -54,7 +54,7 @@
 		"@ai-sdk/provider": "4.0.40",
 		"@biomejs/biome": "^2.6.10",
 		"@cloudflare/vite-plugin": "2.0.3",
-		"@playwright/test": "1.65.2",
+		"@playwright/test": "1.66.0",
 		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
 		"@types/react": "^19.3.3",
