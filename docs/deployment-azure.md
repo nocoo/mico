@@ -1,6 +1,6 @@
 # Azure Container Apps preview
 
-This is the first cloud adapter for the [provider-neutral deployment contract](deployment.md). It deploys a single disposable preview with optional user authentication and optional managed-identity Chat/MAI. Data remains ephemeral; MOSS stays disabled. It does not create an Entra application or change its redirect URIs. The project [mico-deploy skill](../.agents/skills/mico-deploy/SKILL.md) provides the repeatable preparation, publication and acceptance workflow.
+This is the first cloud adapter for the [provider-neutral deployment contract](deployment.md). It deploys a single disposable preview with optional user authentication and optional managed-identity Chat plus Larky Gateway MAI. Data remains ephemeral; MOSS stays disabled. It does not create an Entra application or change its redirect URIs. The project [mico-deploy skill](../.agents/skills/mico-deploy/SKILL.md) provides the repeatable preparation, publication and acceptance workflow.
 
 ## Resources and costs
 
@@ -11,7 +11,7 @@ Use an existing, intentionally selected resource group. The adapter creates:
 - A Container Apps environment, without a Log Analytics destination for this minimal preview.
 - One Container App with external HTTPS, 0.5 CPU / 1 GiB memory, one replica and single-revision mode.
 
-A provider-free preview needs no database, storage account, Key Vault, AI resource or client secret. Enabling managed AI additionally requires a provisioned Foundry account and Chat/MAI streaming deployments; no provider key or client secret is introduced. ACR and the running replica incur Azure charges. Log streaming is available through the CLI; historical Log Analytics retention is not configured. Azure may manage additional environment infrastructure; the script does not create a second application resource group.
+A provider-free preview needs no database, storage account, Key Vault, AI resource or client secret. Enabling managed AI additionally requires a provisioned Foundry Chat deployment (authenticated via Managed Identity) and a Larky Gateway MAI route + key (`LARKY_MAI_BASE_URL` / `LARKY_API_KEY`, stored as a Container Apps secret). ACR and the running replica incur Azure charges. Log streaming is available through the CLI; historical Log Analytics retention is not configured. Azure may manage additional environment infrastructure; the script does not create a second application resource group.
 
 The preview has **no durability promise**. Replacing the replica can erase every canvas and image. `MICO_EPHEMERAL=true` makes this visible in the product. This is not a production deployment template.
 
@@ -46,19 +46,20 @@ AI is disabled by default in this adapter. To enable the verified Chat + MAI pat
 | Variable                   | Value                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------- |
 | `MICO_AI_ENABLED`          | `true`                                                                                |
-| `MICO_AI_AUTH_MODE`        | `managed-identity`; this adapter does not forward provider keys                       |
+| `MICO_AI_AUTH_MODE`        | `managed-identity` for Chat; Foundry keys are never forwarded                         |
 | `MICO_MOSS_ENABLED`        | `false`; enabling MOSS is rejected by this adapter                                    |
 | `AZURE_CLIENT_ID`          | Client ID of `MICO_AZ_IDENTITY`; deployment verifies it matches the attached identity |
 | `MAGPIE_BASE_URL`          | Full HTTPS Foundry Chat prefix, including `/openai/v1`                                |
 | `MAGPIE_MODEL`             | Chat deployment name                                                                  |
 | `MAGPIE_LECTURE_REASONING` | A model-supported effort (`none` on `gpt-6-sol`; `gpt-6.1-sol` requires `low`)        |
 | `MAGPIE_CHAT_REASONING`    | Interactive Chat reasoning effort; defaults to `low`                                  |
-| `AZURE_MAI_HOST`           | Foundry hostname only                                                                 |
-| `AZURE_OPENAI_DEPLOYMENT`  | MAI streaming deployment name                                                         |
+| `LARKY_MAI_BASE_URL`       | Full HTTPS Larky Gateway MAI route URL (for example `https://larky.example.com/mai`)  |
+| `LARKY_API_KEY`            | Larky Gateway API key (`lky_...`), mounted via Container Apps secret `larky-api-key`  |
+| `LARKY_MAI_DEPLOYMENT`     | Optional MAI streaming deployment name; defaults to `mai-transcribe-2-streaming`      |
 
-The adapter validates both endpoints and requires both deployments when AI is enabled. All values come from environment configuration; actual identifiers and hosts stay outside Git. The inference resource may be in a different region from the Container App. Check model availability and quota first: MAI Streaming is not interchangeable with non-streaming MAI Transcribe.
+The adapter validates both endpoints and requires an `https://` Larky MAI gateway URL plus `LARKY_API_KEY` when AI is enabled. All values come from environment configuration; actual identifiers, keys and hosts stay outside Git. `plan` redacts `LARKY_API_KEY`. Check model availability and quota first: MAI Streaming is not interchangeable with non-streaming MAI Transcribe.
 
-Grant the attached identity `Cognitive Services User` at the selected Foundry account scope only, retain registry-scoped `AcrPull`, and keep the Foundry account's local key authentication disabled. Resource creation, model deployment, quota changes and account deletion are separately authorized provisioning steps; `scripts/deploy-azure.ts provision` creates only the web-hosting infrastructure. See [AI configuration](ai-configuration.md) for token audience, Settings isolation and streaming behavior.
+Grant the attached identity `Cognitive Services OpenAI User` (or `Cognitive Services User`) at the selected Foundry Chat account scope only, retain registry-scoped `AcrPull`, and keep the Foundry account's local key authentication disabled. MAI Realtime upstream identity translation is handled by Larky Gateway. Resource creation, model deployment, quota changes and account deletion are separately authorized provisioning steps; `scripts/deploy-azure.ts provision` creates only the web-hosting infrastructure. See [AI configuration](ai-configuration.md) for token audience, Settings isolation and streaming behavior.
 
 Run local tests and Git hooks in a clean shell, not one that has sourced the deployment profile: runtime/auth environment values can contaminate test fixtures. Load private deployment configuration only in the shell/subshell used for Azure operations.
 

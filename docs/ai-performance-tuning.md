@@ -101,7 +101,7 @@ node scripts/audio-latency-bench.ts --confirm-provider-usage \
 
 Tier 2 replays ground-truth transcript segments; Tier 3 validates the complete browser pipeline using a real MP3 recording, WebAudio 16 kHz resampling, `SilenceSegmenter`, real Azure MAI streaming (`/mai/realtime` via `maiRealtimeProxy`), React state transitions (`useLessonViewModel` / `useAssistantSession`), and sandboxed `.mico-*` iframe rendering.
 
-Because `src/shared/config.ts` validates browser `Origin` against `ALLOWED_ORIGINS`, `verify-real-audio.ts` binds its isolated Vite dev server to `E2E_PORT` (`127.0.0.1:17063`, unused by daily `7063` and Playwright `27063`) and proxies `/api` to an ephemeral `port: 0` daemon backed by `mkdtempSync` storage. Requires valid `AZURE_MAI_HOST`, `AZURE_OPENAI_API_KEY`, and `AZURE_OPENAI_DEPLOYMENT` in `.env` plus `--confirm-provider-usage`:
+Because `src/shared/config.ts` validates browser `Origin` against `ALLOWED_ORIGINS`, `verify-real-audio.ts` binds its isolated Vite dev server to `E2E_PORT` (`127.0.0.1:17063`, unused by daily `7063` and Playwright `27063`) and proxies `/api` to an ephemeral `port: 0` daemon backed by `mkdtempSync` storage. Requires valid `LARKY_MAI_BASE_URL` and `LARKY_API_KEY` (in env, `.env`, or `~/.config/larky/keys/mico.env`) plus `--confirm-provider-usage`:
 
 ```sh
 node scripts/verify-real-audio.ts --confirm-provider-usage \
