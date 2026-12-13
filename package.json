@@ -55,7 +55,7 @@
 		"@biomejs/biome": "^2.6.10",
 		"@cloudflare/vite-plugin": "2.0.3",
 		"@playwright/test": "1.65.2",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
