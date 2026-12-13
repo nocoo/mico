@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -36,47 +36,32 @@ test('Managed Identity providers use SDK bearer caching for the Foundry audience
 	const auth = createManagedIdentityAuth(CLIENT_ID, credential)
 	assert.equal(await auth.chatBearer(), 'mock-chat')
 	assert.equal(await auth.chatBearer(), 'mock-chat')
-	assert.equal(await auth.maiBearer(), 'mock-chat')
-	assert.equal(await auth.maiBearer(), 'mock-chat')
 	assert.equal(credential.requestedScopes.length, 1)
 	assert.ok(
 		credential.requestedScopes.some((scopes) => scopes[0] === 'https://ai.azure.com/.default'),
 	)
 })
 
-test('MAI queues session.update before async bearer retrieval and forwards Authorization', async () => {
+test('MAI queues session.update while Larky upstream is connecting and forwards api-key', async () => {
 	const upstreamServer = new WebSocketServer({ port: 0, host: '127.0.0.1' })
 	await new Promise<void>((resolve, reject) => {
 		upstreamServer.once('listening', resolve)
 		upstreamServer.once('error', reject)
 	})
 	const upstreamAddress = upstreamServer.address() as AddressInfo
-	let bearerCalls = 0
-	let releaseBearer: (token: string) => void = () => {}
-	const bearer = new Promise<string>((resolve) => {
-		releaseBearer = resolve
-	})
-	let upstreamAuthorization: string | undefined
+	let upstreamApiKey: string | undefined
 	const httpServer = createServer()
 	await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve))
 	const address = httpServer.address() as AddressInfo
 	const allowedOrigin = `http://127.0.0.1:${address.port}`
 	const proxy = createMaiProxy({
-		host: 'resource.services.ai.azure.com',
-		apiKey: '',
-		deployment: 'voice-deployment',
+		baseUrl: 'https://larky.example.com/mai',
+		apiKey: 'lky_test_secret',
+		deployment: 'mai-transcribe-2-streaming',
 		allowedOrigin,
-		bearerProvider: async () => {
-			bearerCalls++
-			return bearer
-		},
-		onConnection: (_request, client) => {
-			client.once('message', () => releaseBearer('fresh-token'))
-		},
 		createUpstream(url, options) {
-			upstreamAuthorization =
-				'Authorization' in options.headers ? options.headers.Authorization : undefined
-			assert.equal(url, 'wss://resource.services.ai.azure.com/mai/v1/realtime?intent=transcription')
+			upstreamApiKey = options.headers['api-key']
+			assert.equal(url, 'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription')
 			return new WebSocket(`ws://127.0.0.1:${upstreamAddress.port}`)
 		},
 	})
@@ -98,8 +83,7 @@ test('MAI queues session.update before async bearer retrieval and forwards Autho
 		const [peer] = (await peerConnected) as [WebSocket, unknown]
 		const [forwarded] = await once(peer, 'message', { signal: AbortSignal.timeout(5000) })
 		assert.equal(forwarded.toString(), sessionUpdate)
-		assert.equal(bearerCalls, 1)
-		assert.equal(upstreamAuthorization, 'Bearer fresh-token')
+		assert.equal(upstreamApiKey, 'lky_test_secret')
 	} finally {
 		client.on('error', () => {})
 		client.terminate()
@@ -110,26 +94,34 @@ test('MAI queues session.update before async bearer retrieval and forwards Autho
 	}
 })
 
-test('MAI closes a bounded pre-auth queue and never connects after client cancellation', async () => {
-	let release: (token: string) => void = () => {}
-	const bearer = new Promise<string>((resolve) => {
-		release = resolve
-	})
-	let upstreams = 0
+test('MAI closes a bounded connecting backlog with 1013 and closes upstream on client disconnect', async () => {
+	class PendingUpstream extends EventEmitter {
+		readyState: number = WebSocket.CONNECTING
+		bufferedAmount = 0
+		closed = false
+		close(): void {
+			this.closed = true
+			this.readyState = WebSocket.CLOSED
+		}
+		terminate(): void {
+			this.closed = true
+			this.readyState = WebSocket.CLOSED
+		}
+	}
+	let upstream: PendingUpstream | undefined
 	const server = createServer()
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 	const port = (server.address() as AddressInfo).port
 	const origin = `http://127.0.0.1:${port}`
 	const proxy = createMaiProxy({
-		host: 'resource.services.ai.azure.com',
-		apiKey: '',
-		deployment: 'speech',
+		baseUrl: 'https://larky.example.com/mai',
+		apiKey: 'lky_test_secret',
+		deployment: 'mai-transcribe-2-streaming',
 		allowedOrigin: origin,
 		maxBacklogFrames: 1,
-		bearerProvider: () => bearer,
 		createUpstream() {
-			upstreams++
-			throw new Error('Unexpected upstream')
+			upstream = new PendingUpstream()
+			return upstream as unknown as WebSocket
 		},
 	})
 	server.on('upgrade', proxy.upgrade)
@@ -142,10 +134,7 @@ test('MAI closes a bounded pre-auth queue and never connects after client cancel
 		client.send('{"type":"input_audio_buffer.append"}')
 		const [code] = await closed
 		assert.equal(code, 1013)
-		release('late-token')
-		await bearer
-		await new Promise<void>((resolve) => setImmediate(resolve))
-		assert.equal(upstreams, 0)
+		assert.equal(upstream?.closed, true)
 	} finally {
 		client.terminate()
 		proxy.close()
@@ -345,8 +334,9 @@ test('MOSS-disabled daemon routes keep AI-disabled precedence and never construc
 			MICO_MOSS_ENABLED: 'false',
 			MAGPIE_BASE_URL: 'https://resource.services.ai.azure.com/openai/v1',
 			MAGPIE_MODEL: 'chat-deployment',
-			AZURE_MAI_HOST: 'resource.services.ai.azure.com',
-			AZURE_OPENAI_DEPLOYMENT: 'voice-deployment',
+			LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+			LARKY_API_KEY: 'lky_test_secret',
+			LARKY_MAI_DEPLOYMENT: 'voice-deployment',
 		},
 		managedIdentityCredential: new MockCredential(),
 		createMossUpstream() {

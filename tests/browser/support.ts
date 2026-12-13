@@ -200,7 +200,7 @@ export async function mockMaiTranscription(
 		route.fulfill({
 			contentType: 'application/json',
 			body: JSON.stringify({
-				host: 'browser-mock.test',
+				configured: true,
 				deployment: 'browser-mock',
 				localPath: '/mai/realtime',
 			}),

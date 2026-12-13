@@ -5,7 +5,7 @@ const B64_CHUNK = 0x8000
 export type MaiEvent = Record<string, unknown>
 
 export interface MaiConfig {
-	host: string
+	configured: boolean
 	deployment: string
 	localPath: string
 }

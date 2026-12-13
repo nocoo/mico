@@ -30,8 +30,6 @@ test('SDK bearer providers share the Foundry audience cache and renew expired to
 	})
 	assert.equal(await auth.chatBearer(), 'fixture-1')
 	assert.equal(await auth.chatBearer(), 'fixture-1')
-	assert.equal(await auth.maiBearer(), 'fixture-1')
-	assert.equal(await auth.maiBearer(), 'fixture-1')
 	assert.equal(scopes.length, 1)
 	now += 3_601_000
 	assert.equal(await auth.chatBearer(), 'fixture-2')

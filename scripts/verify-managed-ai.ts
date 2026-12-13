@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
+import { DEFAULT_MAI_DEPLOYMENT } from '../src/server/aiConfig.ts'
 import { createDaemon } from '../src/server/index.ts'
 import { ALLOWED_ORIGINS } from '../src/shared/config.ts'
 
@@ -122,7 +123,13 @@ export async function verifyManagedAi({
 								audio: {
 									input: {
 										format: { type: 'audio/pcm', rate: 16000 },
-										transcription: { model: process.env.AZURE_OPENAI_DEPLOYMENT, language: 'en' },
+										transcription: {
+											model:
+												process.env.LARKY_MAI_DEPLOYMENT?.trim() ||
+												process.env.AZURE_OPENAI_DEPLOYMENT?.trim() ||
+												DEFAULT_MAI_DEPLOYMENT,
+											language: 'en',
+										},
 										turn_detection: null,
 										noise_reduction: null,
 									},

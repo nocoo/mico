@@ -369,8 +369,24 @@ function deploy(): void {
 
 try {
 	if (command === 'plan') {
+		const sanitizedAi = target.ai
+			? {
+					clientId: target.ai.clientId,
+					baseURL: target.ai.baseURL,
+					model: target.ai.model,
+					larkyMaiBaseUrl: target.ai.larkyMaiBaseUrl,
+					hasLarkyApiKey: true,
+					maiDeployment: target.ai.maiDeployment,
+					lectureReasoning: target.ai.lectureReasoning,
+					chatReasoning: target.ai.chatReasoning,
+				}
+			: undefined
 		console.log(
-			JSON.stringify({ ...target, mossEnabled: false, ephemeral: true, replicas: 1 }, null, 2),
+			JSON.stringify(
+				{ ...target, ai: sanitizedAi, mossEnabled: false, ephemeral: true, replicas: 1 },
+				null,
+				2,
+			),
 		)
 	} else {
 		preflight()

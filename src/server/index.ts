@@ -302,7 +302,6 @@ export function createDaemon(
 				...config.mai,
 				allowedOrigin: runtimeConfig.publicOrigin,
 				isUpgradeAllowed: isVoiceUpgradeAllowed,
-				bearerProvider: managedIdentityAuth?.maiBearer,
 				createUpstream: options.createMaiUpstream,
 				onConnection: (req, client) => attachVoiceSession(req, client),
 			})
@@ -785,7 +784,7 @@ export function createDaemon(
 					res,
 					200,
 					{
-						host: config.mai.host,
+						configured: Boolean(config.mai.baseUrl && config.mai.apiKey),
 						deployment: config.mai.deployment,
 						localPath: MAI_LOCAL_PATH,
 					},

@@ -806,9 +806,9 @@ test('demo mode gates AI to presenter and handles presenter request, decline, an
 					MAGPIE_BASE_URL: 'https://ai.example.invalid/v1',
 					MAGPIE_MODEL: 'fixture-model',
 					MAGPIE_API_KEY: 'fixture-key',
-					AZURE_MAI_HOST: 'voice.example',
-					AZURE_OPENAI_API_KEY: 'test',
-					AZURE_OPENAI_DEPLOYMENT: 'transcription',
+					LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+					LARKY_API_KEY: 'lky_test_secret',
+					LARKY_MAI_DEPLOYMENT: 'transcription',
 				},
 			},
 		)

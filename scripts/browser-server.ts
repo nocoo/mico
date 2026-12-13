@@ -98,7 +98,7 @@ export async function startBrowserServer(
 				res.writeHead(200, { 'Content-Type': 'application/json' })
 				res.end(
 					JSON.stringify({
-						host: 'browser-mock.test',
+						configured: true,
 						deployment: 'browser-mock',
 						localPath: '/mai/realtime',
 					}),
@@ -168,7 +168,7 @@ export async function startBrowserServer(
 	const plugins = [
 		...base.plugins,
 		maiRealtimeProxy({
-			host: 'browser-mock.test',
+			baseUrl: 'https://browser-mock.test/mai',
 			apiKey: '',
 			deployment: 'browser-mock',
 		}),

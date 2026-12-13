@@ -390,8 +390,10 @@ export function useMicrophoneViewModel({
 			if (!response.ok) throw new Error('Transcription configuration is unavailable.')
 			const config = (await response.json()) as MaiConfig
 			if (!current()) return
-			if (!config.host || !config.deployment || !config.localPath) {
-				throw new Error('Configure Azure MAI transcription in .env before recording.')
+			if (!config.configured || !config.deployment || !config.localPath) {
+				throw new Error(
+					'Configure Larky MAI transcription (LARKY_MAI_BASE_URL and LARKY_API_KEY) before recording.',
+				)
 			}
 			const client = new MaiClient({ path: config.localPath, model: config.deployment })
 			rt.client = client

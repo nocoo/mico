@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import {
 	DEFAULT_CHAT_REASONING,
@@ -36,7 +37,7 @@ export interface AiConfig {
 	summaryReasoning: ReasoningEffort
 	lectureHotMin: number
 	lectureChunkSize: number
-	mai: { host: string; apiKey: string; deployment: string }
+	mai: { baseUrl: string; apiKey: string; deployment: string }
 	image: ImageProviderConfig
 	moss: { url: string; apiKey: string }
 }
@@ -45,7 +46,56 @@ export const DEFAULT_CHAT_BASE_URL = 'http://127.0.0.1:3425/v1'
 export const DEFAULT_CHAT_MODEL = 'auto/gpt-6-sol'
 export const DEFAULT_CHAT_API_KEY = 'magpie'
 export const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5-flare'
+export const DEFAULT_MAI_DEPLOYMENT = 'mai-transcribe-2-streaming'
 export const DEFAULT_MOSS_URL = 'wss://api.mosi.cn/v1/realtime?model=moss-live-1.0'
+
+const LARKY_ENV_KEYS = ['LARKY_MAI_BASE_URL', 'LARKY_API_KEY', 'LARKY_MAI_DEPLOYMENT'] as const
+
+const BLOCKED_METADATA_HOSTS = new Set([
+	'0.0.0.0',
+	'::',
+	'100.100.100.200',
+	'fd00:ec2::254',
+	'metadata.google.internal',
+	'metadata.goog',
+	'metadata.azure.internal',
+])
+
+function normalizeHostname(hostname: string): string {
+	return hostname
+		.toLowerCase()
+		.replace(/^\[|\]$/g, '')
+		.replace(/\.$/, '')
+}
+
+function isBlockedLarkyHost(hostname: string): boolean {
+	const host = normalizeHostname(hostname)
+	return (
+		BLOCKED_METADATA_HOSTS.has(host) ||
+		/^169\.254\./.test(host) ||
+		/^::ffff:(?:a9fe:|169\.254\.)/.test(host) ||
+		/^fe[89ab][0-9a-f]:/.test(host)
+	)
+}
+
+function isLoopbackHost(hostname: string): boolean {
+	const host = normalizeHostname(hostname)
+	return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+}
+
+export function validateLarkyMaiBaseUrl(value: string): string {
+	const trimmed = value.trim()
+	if (!trimmed) return ''
+	const normalized = endpoint(trimmed, 'LARKY_MAI_BASE_URL')
+	const url = new URL(normalized)
+	if (isBlockedLarkyHost(url.hostname)) {
+		throw new Error('Invalid LARKY_MAI_BASE_URL')
+	}
+	if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+		throw new Error('Invalid LARKY_MAI_BASE_URL')
+	}
+	return normalized
+}
 
 const AZURE_AI_RESOURCE_SUFFIXES = [
 	'.services.ai.azure.com',
@@ -137,23 +187,55 @@ export function runtimeMode(env: NodeJS.ProcessEnv = process.env): RuntimeMode {
 	return runtime
 }
 
+export function defaultLarkyMaiEnvPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+	const configDir = env.LARKY_CONFIG_DIR?.trim()
+	if (configDir) return join(configDir, 'keys', 'mico.env')
+	const home = env.HOME?.trim() || env.USERPROFILE?.trim()
+	return home ? join(home, '.config', 'larky', 'keys', 'mico.env') : undefined
+}
+
+export function applyLarkyMaiFallback(
+	merged: NodeJS.ProcessEnv,
+	explicitEnv: NodeJS.ProcessEnv = process.env,
+	larkyPath = defaultLarkyMaiEnvPath(explicitEnv),
+): NodeJS.ProcessEnv {
+	if (runtimeMode(merged) === 'deploy' || !larkyPath) return merged
+	let larky: NodeJS.ProcessEnv
+	try {
+		larky = parseEnv(readFileSync(larkyPath, 'utf8'))
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return merged
+		throw new Error('Could not read Larky environment file')
+	}
+	const result: NodeJS.ProcessEnv = { ...merged }
+	for (const key of LARKY_ENV_KEYS) {
+		if (key in explicitEnv && explicitEnv[key] !== undefined) continue
+		if (result[key]?.trim()) continue
+		const fallback = larky[key]?.trim()
+		if (fallback) result[key] = fallback
+	}
+	return result
+}
+
 export function loadRuntimeEnv(
 	env: NodeJS.ProcessEnv = process.env,
 	path = '.env',
+	larkyPath = defaultLarkyMaiEnvPath(env),
 ): NodeJS.ProcessEnv {
 	if (runtimeMode(env) === 'deploy') return { ...env }
-	let local: NodeJS.ProcessEnv
+	let local: NodeJS.ProcessEnv = {}
 	try {
 		local = parseEnv(readFileSync(path, 'utf8'))
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ...env }
-		throw new Error('Could not read local environment file')
+		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+			throw new Error('Could not read local environment file')
+		}
 	}
 	const merged = { ...local, ...env }
 	if (runtimeMode(merged) !== 'laptop') {
 		throw new Error('MICO_RUNTIME=deploy must be set in the process environment')
 	}
-	return merged
+	return applyLarkyMaiFallback(merged, env, larkyPath)
 }
 
 export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
@@ -187,7 +269,7 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 			summaryReasoning: DEFAULT_LECTURE_REASONING,
 			lectureHotMin: 8,
 			lectureChunkSize: 12,
-			mai: { host: '', apiKey: '', deployment: '' },
+			mai: { baseUrl: '', apiKey: '', deployment: '' },
 			image: { endpoint: '', apiKey: '', model: DEFAULT_IMAGE_MODEL },
 			moss: { url: '', apiKey: '' },
 		}
@@ -200,14 +282,12 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 			'MAGPIE_BASE_URL and MAGPIE_MODEL are required for deployed or managed identity AI',
 		)
 	}
-	const host = env.AZURE_MAI_HOST?.trim() ?? ''
-	if (host) {
-		const url = new URL(endpoint(`https://${host}`, 'AZURE_MAI_HOST'))
-		if (url.host !== host || url.pathname !== '/') throw new Error('Invalid AZURE_MAI_HOST')
-		if (aiAuthMode === 'managed-identity' && (url.port || !isAllowedAzureAiHost(url.hostname))) {
-			throw new Error('AZURE_MAI resource host must use an allowed Azure AI HTTPS suffix')
-		}
-	}
+	const maiBaseUrl = validateLarkyMaiBaseUrl(env.LARKY_MAI_BASE_URL ?? '')
+	const maiApiKey = apiKey(env, 'LARKY_API_KEY')
+	const maiDeployment =
+		optionalModel(env, 'LARKY_MAI_DEPLOYMENT') ??
+		optionalModel(env, 'AZURE_OPENAI_DEPLOYMENT') ??
+		DEFAULT_MAI_DEPLOYMENT
 	if (aiAuthMode === 'managed-identity' && baseURL) {
 		let chatUrl: URL
 		try {
@@ -228,7 +308,6 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 		}
 	}
 	const image = loadImageConfig(env)
-	const maiApiKey = aiAuthMode === 'managed-identity' ? '' : image.apiKey
 	const chatReasoning = reasoningEffortFromEnv(env, 'MAGPIE_CHAT_REASONING', DEFAULT_CHAT_REASONING)
 	const lectureReasoning = reasoningEffortFromEnv(
 		env,
@@ -256,9 +335,9 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 		lectureHotMin: boundedInt(env, 'MICO_LECTURE_HOT_MIN', 8, 4, 64),
 		lectureChunkSize: boundedInt(env, 'MICO_LECTURE_CHUNK_SIZE', 12, 4, 64),
 		mai: {
-			host,
+			baseUrl: maiBaseUrl,
 			apiKey: maiApiKey,
-			deployment: env.AZURE_OPENAI_DEPLOYMENT?.trim() || '',
+			deployment: maiDeployment,
 		},
 		image,
 		moss: isMossEnabled(env)

@@ -636,9 +636,9 @@ test('logout and expiration revoke both voice clients and their mock upstreams',
 			},
 			{
 				MOSS_API_KEY: 'test',
-				AZURE_MAI_HOST: 'voice.example',
-				AZURE_OPENAI_API_KEY: 'test',
-				AZURE_OPENAI_DEPLOYMENT: 'transcription',
+				LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+				LARKY_API_KEY: 'lky_test_secret',
+				LARKY_MAI_DEPLOYMENT: 'transcription',
 			},
 			() => new WebSocket(`ws://127.0.0.1:${address.port}`),
 		)

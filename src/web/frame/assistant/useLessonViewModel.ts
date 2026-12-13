@@ -373,7 +373,7 @@ export function useLessonViewModel({
 	}
 
 	const connect = async (clip: LessonClip, generation: number) => {
-		if (!config) throw new Error('MAI transcription config is missing')
+		if (!config?.configured) throw new Error('MAI transcription config is missing')
 		const rt = runtime.current
 		const client = new MaiClient({
 			path: config.localPath,

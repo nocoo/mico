@@ -9,7 +9,6 @@ export const AZURE_AI_BEARER_SCOPE = 'https://ai.azure.com/.default'
 export interface ManagedIdentityAuth {
 	credential: TokenCredential
 	chatBearer: () => Promise<string>
-	maiBearer: () => Promise<string>
 }
 
 export function createManagedIdentityAuth(
@@ -21,7 +20,6 @@ export function createManagedIdentityAuth(
 	return {
 		credential: resolved,
 		chatBearer: bearer,
-		maiBearer: bearer,
 	}
 }
 

@@ -6,7 +6,7 @@ import type { Duplex } from 'node:stream'
 import { test } from 'node:test'
 import WebSocket, { WebSocketServer } from 'ws'
 import { DEFAULT_MOSS_URL, loadAiConfig } from './aiConfig.ts'
-import { createMaiProxy, MAI_LOCAL_PATH } from './maiProxy.ts'
+import { buildMaiRealtimeWsUrl, createMaiProxy, MAI_LOCAL_PATH } from './maiProxy.ts'
 import { createMossProxy, isMossUpgradeAllowed, MOSS_LOCAL_PATH } from './mossProxy.ts'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:7063'
@@ -58,7 +58,7 @@ test('configured hosted origin is accepted while arbitrary origins are rejected'
 test('realtime factories are reusable outside Vite and reject missing credentials', async () => {
 	let maiUpstreamCalls = 0
 	const mai = createMaiProxy({
-		host: '',
+		baseUrl: '',
 		apiKey: '',
 		deployment: '',
 		createUpstream() {
@@ -85,7 +85,7 @@ test('realtime factories are reusable outside Vite and reject missing credential
 	const mossServer = await listen(moss)
 	try {
 		for (const [url, path, errorText] of [
-			[maiServer.url, MAI_LOCAL_PATH, 'MAI credentials'],
+			[maiServer.url, MAI_LOCAL_PATH, 'Larky MAI credentials'],
 			[mossServer.url, MOSS_LOCAL_PATH, 'MOSS_API_KEY'],
 		] as const) {
 			const client = connect(url, path)
@@ -115,9 +115,9 @@ test('realtime factories isolate malformed frames on missing-key and failed-upst
 		for (const [proxy, path] of [
 			[
 				createMaiProxy({
-					host: 'mai.example',
-					apiKey: configured ? 'test' : '',
-					deployment: 'test',
+					baseUrl: 'https://larky.example.com/mai',
+					apiKey: configured ? 'lky_test_secret' : '',
+					deployment: 'mai-transcribe-2-streaming',
 					createUpstream: fail,
 				}),
 				MAI_LOCAL_PATH,
@@ -154,24 +154,32 @@ test('realtime factories isolate malformed frames on missing-key and failed-upst
 	}
 })
 
-test('MAI forwards frames and safely closes on long Unicode upstream errors', {
+test('MAI forwards frames through Larky gateway and safely closes on long Unicode upstream errors', {
 	timeout: 5000,
 }, async () => {
+	assert.equal(
+		buildMaiRealtimeWsUrl('https://larky.example.com/mai/'),
+		'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription',
+	)
+	assert.equal(
+		buildMaiRealtimeWsUrl('http://127.0.0.1:37071/mai'),
+		'ws://127.0.0.1:37071/mai/mai/v1/realtime?intent=transcription',
+	)
 	const upstreamServer = new WebSocketServer({ host: '127.0.0.1', port: 0 })
 	await once(upstreamServer, 'listening')
 	const address = upstreamServer.address()
 	assert.ok(address && typeof address !== 'string')
 	let upstream: WebSocket | undefined
 	const config = loadAiConfig({
-		AZURE_MAI_HOST: 'mai.example',
-		AZURE_OPENAI_API_KEY: 'test',
-		AZURE_OPENAI_DEPLOYMENT: 'custom-transcription',
+		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+		LARKY_API_KEY: 'lky_test_secret',
+		LARKY_MAI_DEPLOYMENT: 'custom-transcription',
 	})
 	const proxy = createMaiProxy({
 		...config.mai,
 		createUpstream(url, options) {
-			assert.equal(url, 'wss://mai.example/mai/v1/realtime?intent=transcription')
-			assert.equal('api-key' in options.headers ? options.headers['api-key'] : undefined, 'test')
+			assert.equal(url, 'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription')
+			assert.equal(options.headers['api-key'], 'lky_test_secret')
 			upstream = new WebSocket(`ws://127.0.0.1:${address.port}`)
 			return upstream
 		},
@@ -203,9 +211,9 @@ test('MAI forwards frames and safely closes on long Unicode upstream errors', {
 test('realtime factories reject foreign origins before creating upstreams', async () => {
 	let upstreamCalls = 0
 	const mai = createMaiProxy({
-		host: 'mai.example',
-		apiKey: 'secret',
-		deployment: 'deployment',
+		baseUrl: 'https://larky.example.com/mai',
+		apiKey: 'lky_test_secret',
+		deployment: 'mai-transcribe-2-streaming',
 		createUpstream() {
 			upstreamCalls++
 			throw new Error('not expected')

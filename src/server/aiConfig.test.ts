@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
+	applyLarkyMaiFallback,
 	DEFAULT_CHAT_BASE_URL,
 	DEFAULT_CHAT_MODEL,
 	DEFAULT_IMAGE_MODEL,
+	DEFAULT_MAI_DEPLOYMENT,
 	DEFAULT_MOSS_URL,
+	defaultLarkyMaiEnvPath,
 	loadAiConfig,
 	loadImageConfig,
 	loadRuntimeEnv,
+	validateLarkyMaiBaseUrl,
 } from './aiConfig.ts'
 
 test('local startup loads .env below process values while deploy never reads it', () => {
@@ -38,6 +42,52 @@ test('local startup loads .env below process values while deploy never reads it'
 		writeFileSync(path, 'MICO_RUNTIME=deploy\nMAGPIE_API_KEY=file-key\n')
 		assert.throws(() => loadRuntimeEnv({}, path), /must be set in the process environment/)
 		assert.equal(loadRuntimeEnv({ MICO_RUNTIME: 'laptop' }, path).MICO_RUNTIME, 'laptop')
+
+		const larkyDir = join(directory, '.config', 'larky', 'keys')
+		mkdirSync(larkyDir, { recursive: true })
+		const larkyPath = join(larkyDir, 'mico.env')
+		writeFileSync(
+			larkyPath,
+			'LARKY_MAI_BASE_URL=https://larky.example.com/mai\nLARKY_API_KEY=lky_test_secret\nLARKY_MAI_DEPLOYMENT=custom-larky-mai\nMICO_RUNTIME=deploy\n',
+		)
+		writeFileSync(path, 'LARKY_MAI_BASE_URL=\nMAGPIE_API_KEY=file-key\n')
+		assert.equal(
+			defaultLarkyMaiEnvPath({ LARKY_CONFIG_DIR: join(directory, '.config', 'larky') }),
+			larkyPath,
+		)
+		assert.equal(defaultLarkyMaiEnvPath({ HOME: directory }), larkyPath)
+		assert.equal(defaultLarkyMaiEnvPath({}), undefined)
+
+		const fromLarky = loadRuntimeEnv({ HOME: directory }, path)
+		assert.equal(fromLarky.LARKY_MAI_BASE_URL, 'https://larky.example.com/mai')
+		assert.equal(fromLarky.LARKY_API_KEY, 'lky_test_secret')
+		assert.equal(fromLarky.LARKY_MAI_DEPLOYMENT, 'custom-larky-mai')
+		assert.equal(fromLarky.MICO_RUNTIME, undefined)
+
+		const overriddenByEnv = loadRuntimeEnv(
+			{ HOME: directory, LARKY_MAI_BASE_URL: 'http://127.0.0.1:37071/mai', LARKY_API_KEY: '' },
+			path,
+		)
+		assert.equal(overriddenByEnv.LARKY_MAI_BASE_URL, 'http://127.0.0.1:37071/mai')
+		assert.equal(overriddenByEnv.LARKY_API_KEY, '')
+
+		writeFileSync(path, 'LARKY_MAI_BASE_URL=https://override.example.com/mai\n')
+		const overriddenByDotenv = loadRuntimeEnv({ HOME: directory }, path)
+		assert.equal(overriddenByDotenv.LARKY_MAI_BASE_URL, 'https://override.example.com/mai')
+		assert.equal(overriddenByDotenv.LARKY_API_KEY, 'lky_test_secret')
+
+		assert.deepEqual(loadRuntimeEnv({ ...deploy, HOME: directory }, path), {
+			...deploy,
+			HOME: directory,
+		})
+		assert.deepEqual(
+			applyLarkyMaiFallback({ MICO_RUNTIME: 'deploy' }, { HOME: directory }, larkyPath),
+			{ MICO_RUNTIME: 'deploy' },
+		)
+		assert.throws(
+			() => loadRuntimeEnv({ HOME: directory }, path, directory),
+			/Could not read Larky environment file/,
+		)
 	} finally {
 		rmSync(directory, { recursive: true, force: true })
 	}
@@ -52,7 +102,7 @@ test('laptop and local production builds keep the existing provider defaults', (
 		apiKey: 'magpie',
 		authMode: 'api-key',
 	})
-	assert.deepEqual(config.mai, { host: '', apiKey: '', deployment: '' })
+	assert.deepEqual(config.mai, { baseUrl: '', apiKey: '', deployment: DEFAULT_MAI_DEPLOYMENT })
 	assert.deepEqual(config.image, { endpoint: '', apiKey: '', model: DEFAULT_IMAGE_MODEL })
 	assert.deepEqual(config.moss, { url: DEFAULT_MOSS_URL, apiKey: '' })
 	assert.equal(config.lectureReasoning, 'none')
@@ -103,8 +153,9 @@ test('one environment snapshot configures all four AI paths', () => {
 		MAGPIE_SUMMARY_REASONING: 'low',
 		MICO_LECTURE_HOT_MIN: '6',
 		MICO_LECTURE_CHUNK_SIZE: '8',
-		AZURE_MAI_HOST: 'resource.services.ai.azure.com',
-		AZURE_OPENAI_DEPLOYMENT: 'custom-transcription',
+		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai/',
+		LARKY_API_KEY: 'lky_test_secret',
+		LARKY_MAI_DEPLOYMENT: 'custom-transcription',
 		AZURE_OPENAI_ENDPOINT: 'https://resource.openai.azure.com/openai/v1/',
 		AZURE_OPENAI_API_KEY: 'azure-test-secret',
 		AZURE_OPENAI_IMAGE_MODEL: 'custom-image',
@@ -128,8 +179,8 @@ test('one environment snapshot configures all four AI paths', () => {
 		lectureHotMin: 6,
 		lectureChunkSize: 8,
 		mai: {
-			host: 'resource.services.ai.azure.com',
-			apiKey: 'azure-test-secret',
+			baseUrl: 'https://larky.example.com/mai',
+			apiKey: 'lky_test_secret',
 			deployment: 'custom-transcription',
 		},
 		image: {
@@ -143,7 +194,7 @@ test('one environment snapshot configures all four AI paths', () => {
 	assert.throws(() => loadAiConfig({ MICO_LECTURE_CHUNK_SIZE: '99' }), /MICO_LECTURE_CHUNK_SIZE/)
 })
 
-test('managed identity uses Azure hosts and removes provider keys', () => {
+test('managed identity uses Azure hosts for chat while MAI uses Larky gateway', () => {
 	const config = loadAiConfig({
 		MICO_RUNTIME: 'laptop',
 		MICO_AI_AUTH_MODE: 'managed-identity',
@@ -151,15 +202,16 @@ test('managed identity uses Azure hosts and removes provider keys', () => {
 		MAGPIE_BASE_URL: 'https://resource.services.ai.azure.com/openai/v1',
 		MAGPIE_MODEL: 'chat-deployment',
 		MAGPIE_API_KEY: 'must-not-leak',
-		AZURE_MAI_HOST: 'resource.services.ai.azure.com',
+		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+		LARKY_API_KEY: 'lky_test_secret',
 		AZURE_OPENAI_DEPLOYMENT: 'voice-deployment',
 		AZURE_OPENAI_API_KEY: 'must-not-leak-mai',
 	})
 	assert.equal(config.authMode, 'managed-identity')
 	assert.equal(config.chat.authMode, 'managed-identity')
 	assert.equal(config.chat.apiKey, '')
-	assert.equal(config.mai.apiKey, '')
-	assert.equal(config.mai.host, 'resource.services.ai.azure.com')
+	assert.equal(config.mai.baseUrl, 'https://larky.example.com/mai')
+	assert.equal(config.mai.apiKey, 'lky_test_secret')
 	assert.equal(config.mai.deployment, 'voice-deployment')
 
 	assert.throws(
@@ -211,16 +263,12 @@ test('managed identity requires explicit identity and deployment settings', () =
 			}),
 		/MAGPIE_BASE_URL and MAGPIE_MODEL are required/,
 	)
-	assert.throws(
-		() =>
-			loadAiConfig({
-				MICO_AI_AUTH_MODE: 'managed-identity',
-				AZURE_CLIENT_ID: '11111111-1111-1111-1111-111111111111',
-				MAGPIE_BASE_URL: 'https://resource.services.ai.azure.com/openai/v1',
-				MAGPIE_MODEL: 'chat',
-				AZURE_MAI_HOST: 'resource.services.ai.azure.com:8443',
-			}),
-		/Azure AI HTTPS/,
+	assert.equal(validateLarkyMaiBaseUrl('http://127.0.0.1:37071/mai/'), 'http://127.0.0.1:37071/mai')
+	assert.equal(validateLarkyMaiBaseUrl('http://localhost:37071/mai/'), 'http://localhost:37071/mai')
+	assert.equal(validateLarkyMaiBaseUrl('http://[::1]:37071/mai'), 'http://[::1]:37071/mai')
+	assert.equal(
+		validateLarkyMaiBaseUrl('https://larky.example.com/mai/'),
+		'https://larky.example.com/mai',
 	)
 	assert.deepEqual(
 		loadAiConfig({
@@ -241,8 +289,18 @@ test('invalid configuration fails without including credential-bearing values', 
 		['MAGPIE_BASE_URL', 'https://gateway.example/v1?token=private-value'],
 		['MAGPIE_BASE_URL', 'file:///private-value'],
 		['AZURE_OPENAI_ENDPOINT', '/private-value'],
-		['AZURE_MAI_HOST', 'resource.example/path'],
-		['AZURE_MAI_HOST', 'https://resource.example'],
+		['LARKY_MAI_BASE_URL', 'http://larky.example.com/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://user:private-value@larky.example.com/mai'],
+		['LARKY_MAI_BASE_URL', 'https://larky.example.com/mai?token=private-value'],
+		['LARKY_MAI_BASE_URL', 'https://169.254.169.254/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://[::ffff:169.254.169.254]/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://[fe80::1]/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://[fd00:ec2::254]/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://metadata.google.internal/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://100.100.100.200/private-value'],
+		['LARKY_MAI_BASE_URL', 'https://0.0.0.0/private-value'],
+		['LARKY_MAI_BASE_URL', 'ftp://larky.example.com/private-value'],
+		['LARKY_API_KEY', 'private-value\r\n'],
 		['MOSS_REALTIME_URL', 'http://voice.example'],
 		['MAGPIE_API_KEY', 'private-value\r\nAuthorization: other'],
 		['AZURE_OPENAI_API_KEY', 'private-value\n'],

@@ -88,7 +88,7 @@ test('Azure template pins digest, uses UAMI, disables AI and marks ephemeral sto
 	assert.throws(() => containerApp(azureTarget(env), { ...input, digest: 'latest' }), /digest/)
 })
 
-test('Azure managed AI explicitly forwards model settings without keys or MOSS', () => {
+test('Azure managed AI forwards Chat UAMI settings and Larky MAI gateway secret without MOSS', () => {
 	const configured = {
 		...env,
 		MICO_AI_ENABLED: 'true',
@@ -97,26 +97,33 @@ test('Azure managed AI explicitly forwards model settings without keys or MOSS',
 		AZURE_CLIENT_ID: '66666666-6666-4666-8666-666666666666',
 		MAGPIE_BASE_URL: 'https://ai-fixture.services.ai.azure.com/openai/v1',
 		MAGPIE_MODEL: 'chat-fixture',
-		AZURE_MAI_HOST: 'ai-fixture.services.ai.azure.com',
-		AZURE_OPENAI_DEPLOYMENT: 'speech-fixture',
+		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+		LARKY_API_KEY: 'lky_test_secret',
+		LARKY_MAI_DEPLOYMENT: 'speech-fixture',
 		MAGPIE_LECTURE_REASONING: 'low',
 		MAGPIE_API_KEY: 'never-forward',
 		AZURE_OPENAI_API_KEY: 'never-forward',
 	}
 	const target = azureTarget(configured)
+	const app = containerApp(target, input)
+	const envEntries = app.properties.template.containers[0].env
 	const settings = Object.fromEntries(
-		containerApp(target, input).properties.template.containers[0].env.map(({ name, value }) => [
-			name,
-			value,
-		]),
+		envEntries.filter((entry) => entry.value !== undefined).map(({ name, value }) => [name, value]),
 	)
+	const larkySecretEnv = envEntries.find((entry) => entry.name === 'LARKY_API_KEY')
 	assert.equal(settings.MICO_AI_ENABLED, 'true')
 	assert.equal(settings.MICO_AI_AUTH_MODE, 'managed-identity')
 	assert.equal(settings.MICO_MOSS_ENABLED, 'false')
 	assert.equal(settings.MAGPIE_MODEL, 'chat-fixture')
 	assert.equal(settings.MAGPIE_LECTURE_REASONING, 'low')
 	assert.equal(settings.MAGPIE_CHAT_REASONING, 'low')
-	assert.equal(settings.AZURE_OPENAI_DEPLOYMENT, 'speech-fixture')
+	assert.equal(settings.LARKY_MAI_BASE_URL, 'https://larky.example.com/mai')
+	assert.equal(settings.LARKY_MAI_DEPLOYMENT, 'speech-fixture')
+	assert.equal(settings.LARKY_API_KEY, undefined)
+	assert.deepEqual(larkySecretEnv, { name: 'LARKY_API_KEY', secretRef: 'larky-api-key' })
+	assert.deepEqual(app.properties.configuration.secrets, [
+		{ name: 'larky-api-key', value: 'lky_test_secret' },
+	])
 	assert.equal(settings.AZURE_CLIENT_ID, configured.AZURE_CLIENT_ID)
 	assert.equal(settings.MAGPIE_API_KEY, undefined)
 	assert.equal(settings.AZURE_OPENAI_API_KEY, undefined)
@@ -127,9 +134,9 @@ test('Azure managed AI explicitly forwards model settings without keys or MOSS',
 		MAGPIE_CHAT_REASONING: 'high',
 	})
 	const customEnv = Object.fromEntries(
-		containerApp(withCustomChatReasoning, input).properties.template.containers[0].env.map(
-			({ name, value }) => [name, value],
-		),
+		containerApp(withCustomChatReasoning, input)
+			.properties.template.containers[0].env.filter((entry) => entry.value !== undefined)
+			.map(({ name, value }) => [name, value]),
 	)
 	assert.equal(customEnv.MAGPIE_LECTURE_REASONING, 'none')
 	assert.equal(customEnv.MAGPIE_CHAT_REASONING, 'high')
@@ -138,7 +145,12 @@ test('Azure managed AI explicitly forwards model settings without keys or MOSS',
 		/managed-identity/,
 	)
 	assert.throws(() => azureTarget({ ...configured, MICO_MOSS_ENABLED: 'true' }), /MOSS/)
-	assert.throws(() => azureTarget({ ...configured, AZURE_MAI_HOST: '' }), /AZURE_MAI_HOST/)
+	assert.throws(() => azureTarget({ ...configured, LARKY_MAI_BASE_URL: '' }), /LARKY_MAI_BASE_URL/)
+	assert.throws(() => azureTarget({ ...configured, LARKY_API_KEY: '' }), /LARKY_API_KEY/)
+	assert.throws(
+		() => azureTarget({ ...configured, LARKY_MAI_BASE_URL: 'http://127.0.0.1:37071/mai' }),
+		/https:\/\//,
+	)
 	assert.throws(
 		() => azureTarget({ ...configured, MAGPIE_BASE_URL: 'https://untrusted.example' }),
 		/Azure AI HTTPS/,

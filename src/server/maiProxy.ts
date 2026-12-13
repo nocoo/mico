@@ -9,20 +9,24 @@ export const MAI_LOCAL_PATH = '/mai/realtime'
 export const MAI_CONFIG_PATH = '/mai/config'
 
 export interface MaiProxyOptions {
-	host: string
+	baseUrl: string
 	apiKey: string
 	deployment: string
 	allowedOrigin?: string
 	isUpgradeAllowed?: (req: IncomingMessage) => boolean
 	onConnection?: (req: IncomingMessage, client: WebSocket) => void
-	createUpstream?: (
-		url: string,
-		options: { headers: { 'api-key': string } | { Authorization: string } },
-	) => WebSocket
-	bearerProvider?: () => Promise<string>
+	createUpstream?: (url: string, options: { headers: { 'api-key': string } }) => WebSocket
 	maxBufferedBytes?: number
 	maxBacklogFrames?: number
 	onError?: (error: Error) => void
+}
+
+export function buildMaiRealtimeWsUrl(baseUrl: string): string {
+	const clean = baseUrl
+		.replace(/\/+$/, '')
+		.replace(/^https:\/\//i, 'wss://')
+		.replace(/^http:\/\//i, 'ws://')
+	return `${clean}${UPSTREAM_PATH}`
 }
 
 export function createMaiProxy(options: MaiProxyOptions): {
@@ -64,12 +68,12 @@ export function createMaiProxy(options: MaiProxyOptions): {
 			client.on('error', () => client.terminate())
 			options.onConnection?.(req, client)
 
-			if (!options.host || (!options.apiKey && !options.bearerProvider) || !options.deployment) {
+			if (!options.baseUrl || !options.apiKey || !options.deployment) {
 				client.send(
 					JSON.stringify({
 						action: 'proxy.error',
 						message:
-							'MAI credentials or identity configuration are missing from the server environment',
+							'Larky MAI credentials (LARKY_MAI_BASE_URL / LARKY_API_KEY) are missing from the server environment',
 					}),
 				)
 				client.close(1008, 'MAI config unavailable')
@@ -124,79 +128,58 @@ export function createMaiProxy(options: MaiProxyOptions): {
 				}
 			})
 
-			void (async () => {
-				let authHeaders: { 'api-key': string } | { Authorization: string }
-				try {
-					if (options.bearerProvider) {
-						authHeaders = { Authorization: `Bearer ${await options.bearerProvider()}` }
-					} else {
-						authHeaders = { 'api-key': options.apiKey }
-					}
-				} catch {
-					if (!clientClosed && client.readyState === WebSocket.OPEN) {
-						client.send(
-							JSON.stringify({
-								action: 'proxy.error',
-								message: 'Could not authenticate MAI Realtime.',
-							}),
-						)
-						client.close(1008, 'MAI identity unavailable')
-					}
+			if (closed || clientClosed || client.readyState !== WebSocket.OPEN) return
+
+			try {
+				upstream = createUpstream(buildMaiRealtimeWsUrl(options.baseUrl), {
+					headers: { 'api-key': options.apiKey },
+				})
+			} catch {
+				options.onError?.(new Error('MAI upstream unavailable'))
+				if (!clientClosed && client.readyState === WebSocket.OPEN) {
+					client.send(
+						JSON.stringify({
+							action: 'proxy.error',
+							message: 'Could not connect to MAI Realtime.',
+						}),
+					)
+					client.close(1011, 'MAI upstream unavailable')
+				}
+				return
+			}
+
+			upstreams.add(upstream)
+			const activeUpstream = upstream
+			activeUpstream.on('open', () => {
+				if (closed || clientClosed || client.readyState !== WebSocket.OPEN) {
+					activeUpstream.close()
 					return
 				}
-				if (closed || clientClosed || client.readyState !== WebSocket.OPEN) return
-
-				try {
-					upstream = createUpstream(`wss://${options.host}${UPSTREAM_PATH}`, {
-						headers: authHeaders,
-					})
-				} catch {
-					options.onError?.(new Error('MAI upstream unavailable'))
-					if (!clientClosed && client.readyState === WebSocket.OPEN) {
-						client.send(
-							JSON.stringify({
-								action: 'proxy.error',
-								message: 'Could not connect to MAI Realtime.',
-							}),
-						)
-						client.close(1011, 'MAI upstream unavailable')
-					}
+				if (activeUpstream.readyState !== WebSocket.OPEN) return
+				for (const [data, isBinary] of backlog.splice(0)) {
+					activeUpstream.send(data, { binary: isBinary })
+				}
+				backlogBytes = 0
+			})
+			activeUpstream.on('message', (data, isBinary) => {
+				if (client.bufferedAmount >= maxBytes) {
+					client.close(1013, 'MAI client backpressure exceeded')
 					return
 				}
-
-				upstreams.add(upstream)
-				const activeUpstream = upstream
-				activeUpstream.on('open', () => {
-					if (closed || clientClosed || client.readyState !== WebSocket.OPEN) {
-						activeUpstream.close()
-						return
-					}
-					if (activeUpstream.readyState !== WebSocket.OPEN) return
-					for (const [data, isBinary] of backlog.splice(0)) {
-						activeUpstream.send(data, { binary: isBinary })
-					}
-					backlogBytes = 0
-				})
-				activeUpstream.on('message', (data, isBinary) => {
-					if (client.bufferedAmount >= maxBytes) {
-						client.close(1013, 'MAI client backpressure exceeded')
-						return
-					}
-					if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary })
-				})
-				activeUpstream.on('error', () => {
-					options.onError?.(new Error('MAI upstream unavailable'))
-					if (client.readyState === WebSocket.OPEN) client.close(1011, 'MAI upstream unavailable')
-				})
-				activeUpstream.on('close', (code, reason) => {
-					upstreams.delete(activeUpstream)
-					if (client.readyState === WebSocket.OPEN) {
-						const safeCode =
-							code >= 1000 && code <= 4999 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1011
-						client.close(safeCode, reason.toString().slice(0, 120))
-					}
-				})
-			})()
+				if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary })
+			})
+			activeUpstream.on('error', () => {
+				options.onError?.(new Error('MAI upstream unavailable'))
+				if (client.readyState === WebSocket.OPEN) client.close(1011, 'MAI upstream unavailable')
+			})
+			activeUpstream.on('close', (code, reason) => {
+				upstreams.delete(activeUpstream)
+				if (client.readyState === WebSocket.OPEN) {
+					const safeCode =
+						code >= 1000 && code <= 4999 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1011
+					client.close(safeCode, reason.toString().slice(0, 120))
+				}
+			})
 		})
 	}
 
@@ -217,7 +200,7 @@ export function maiRealtimeProxy(options: MaiProxyOptions): Plugin {
 			res.setHeader('content-type', 'application/json')
 			res.end(
 				JSON.stringify({
-					host: options.host,
+					configured: Boolean(options.baseUrl && options.apiKey),
 					deployment: options.deployment,
 					localPath: MAI_LOCAL_PATH,
 				}),

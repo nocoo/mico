@@ -30,7 +30,8 @@ export interface AzureTarget {
 		clientId: string
 		baseURL: string
 		model: string
-		maiHost: string
+		larkyMaiBaseUrl: string
+		larkyApiKey: string
 		maiDeployment: string
 		lectureReasoning: string
 		chatReasoning: string
@@ -92,16 +93,21 @@ export function azureTarget(env: NodeJS.ProcessEnv): AzureTarget {
 			MAGPIE_MODEL: env.MAGPIE_MODEL,
 			MAGPIE_LECTURE_REASONING: env.MAGPIE_LECTURE_REASONING,
 			MAGPIE_CHAT_REASONING: env.MAGPIE_CHAT_REASONING,
-			AZURE_MAI_HOST: env.AZURE_MAI_HOST,
+			LARKY_MAI_BASE_URL: env.LARKY_MAI_BASE_URL,
+			LARKY_API_KEY: env.LARKY_API_KEY,
+			LARKY_MAI_DEPLOYMENT: env.LARKY_MAI_DEPLOYMENT,
 			AZURE_OPENAI_DEPLOYMENT: env.AZURE_OPENAI_DEPLOYMENT,
 		})
-		if (!config.mai.host || !config.mai.deployment)
-			throw new Error('Azure AI deployment requires AZURE_MAI_HOST and AZURE_OPENAI_DEPLOYMENT')
+		if (!config.mai.baseUrl || !config.mai.apiKey)
+			throw new Error('Azure AI deployment requires LARKY_MAI_BASE_URL and LARKY_API_KEY')
+		if (!config.mai.baseUrl.startsWith('https://'))
+			throw new Error('Azure AI deployment requires an https:// LARKY_MAI_BASE_URL')
 		target.ai = {
 			clientId: config.azureClientId as string,
 			baseURL: config.chat.baseURL,
 			model: config.chat.model,
-			maiHost: config.mai.host,
+			larkyMaiBaseUrl: config.mai.baseUrl,
+			larkyApiKey: config.mai.apiKey,
 			maiDeployment: config.mai.deployment,
 			lectureReasoning: config.lectureReasoning,
 			chatReasoning: config.chatReasoning,
@@ -185,8 +191,8 @@ export function containerApp(
 		env.MAGPIE_MODEL = target.ai.model
 		env.MAGPIE_LECTURE_REASONING = target.ai.lectureReasoning
 		env.MAGPIE_CHAT_REASONING = target.ai.chatReasoning
-		env.AZURE_MAI_HOST = target.ai.maiHost
-		env.AZURE_OPENAI_DEPLOYMENT = target.ai.maiDeployment
+		env.LARKY_MAI_BASE_URL = target.ai.larkyMaiBaseUrl
+		env.LARKY_MAI_DEPLOYMENT = target.ai.maiDeployment
 	}
 	if (target.authMode === 'entra') {
 		env.MICO_AUTH_TENANT_ID = target.authTenantId as string
@@ -203,6 +209,13 @@ export function containerApp(
 		periodSeconds: 10,
 		timeoutSeconds: 3,
 		failureThreshold: 3,
+	}
+	const secrets = target.ai ? [{ name: 'larky-api-key', value: target.ai.larkyApiKey }] : []
+	const containerEnv: Array<{ name: string; value?: string; secretRef?: string }> = Object.entries(
+		env,
+	).map(([name, value]) => ({ name, value }))
+	if (target.ai) {
+		containerEnv.push({ name: 'LARKY_API_KEY', secretRef: 'larky-api-key' })
 	}
 	return {
 		name: target.app,
@@ -221,6 +234,7 @@ export function containerApp(
 					traffic: [{ latestRevision: true, weight: 100 }],
 				},
 				registries: [{ server: input.registryServer, identity: input.identityId }],
+				...(secrets.length > 0 ? { secrets } : {}),
 			},
 			template: {
 				containers: [
@@ -228,7 +242,7 @@ export function containerApp(
 						name: 'web',
 						image: `${input.registryServer}/mico@${input.digest}`,
 						resources: { cpu: 0.5, memory: '1Gi' },
-						env: Object.entries(env).map(([name, value]) => ({ name, value })),
+						env: containerEnv,
 						probes: [
 							{ ...probe, type: 'Startup', failureThreshold: 30 },
 							{ ...probe, type: 'Liveness' },

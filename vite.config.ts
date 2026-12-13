@@ -1,9 +1,8 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
-import { loadAiConfig, runtimeMode } from './src/server/aiConfig.ts'
+import { applyLarkyMaiFallback, loadAiConfig, runtimeMode } from './src/server/aiConfig.ts'
 import { maiRealtimeProxy } from './src/server/maiProxy.ts'
-import { createManagedIdentityAuth } from './src/server/managedIdentity.ts'
 import { mossRealtimeProxy } from './src/server/mossProxy.ts'
 import { DAEMON_PORT, DEV_HOST, DEV_PORT } from './src/shared/config.ts'
 import { isMossEnabled } from './src/shared/runtime.ts'
@@ -34,17 +33,16 @@ export default defineConfig(({ mode }) => {
 		}
 	}
 	const runtime = runtimeMode()
-	const env = runtime === 'deploy' ? process.env : loadEnv(mode, process.cwd(), '')
-	if (runtimeMode(env) !== runtime) {
+	const loaded = runtime === 'deploy' ? process.env : loadEnv(mode, process.cwd(), '')
+	if (runtimeMode(loaded) !== runtime) {
 		throw new Error('MICO_RUNTIME=deploy must be set in the process environment')
 	}
+	const env = runtime === 'deploy' ? loaded : applyLarkyMaiFallback(loaded, process.env)
 	const config = loadAiConfig(env)
-	const identity =
-		config.authMode === 'managed-identity' && config.chat.baseURL
-			? createManagedIdentityAuth(config.azureClientId as string)
-			: undefined
-	if (!config.mai.host || (!config.mai.apiKey && !identity) || !config.mai.deployment) {
-		console.warn('[mai] AZURE_MAI_HOST, AZURE_OPENAI_API_KEY or AZURE_OPENAI_DEPLOYMENT is missing')
+	if (!config.mai.baseUrl || !config.mai.apiKey || !config.mai.deployment) {
+		console.warn(
+			'[mai] LARKY_MAI_BASE_URL or LARKY_API_KEY is missing (set in env, .env, or ~/.config/larky/keys/mico.env)',
+		)
 	}
 	if (isMossEnabled(env) && !config.moss.apiKey) {
 		console.warn('[moss] MOSS_API_KEY is missing')
@@ -55,7 +53,7 @@ export default defineConfig(({ mode }) => {
 		envDir: runtime === 'deploy' ? false : undefined,
 		plugins: [
 			...base.plugins,
-			maiRealtimeProxy({ ...config.mai, bearerProvider: identity?.maiBearer }),
+			maiRealtimeProxy(config.mai),
 			mossRealtimeProxy({ ...config.moss, enabled: isMossEnabled(env) }),
 		],
 	}

@@ -116,8 +116,9 @@ test('deploy HTTP routes use environment credentials and reject browser configur
 				MAGPIE_MODEL: 'cloud-chat',
 				MAGPIE_API_KEY: 'cloud-chat-secret',
 				MAGPIE_LECTURE_REASONING: 'medium',
-				AZURE_MAI_HOST: 'transcription.example',
-				AZURE_OPENAI_DEPLOYMENT: 'cloud-transcription',
+				LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+				LARKY_API_KEY: 'lky_test_secret',
+				LARKY_MAI_DEPLOYMENT: 'cloud-transcription',
 				AZURE_OPENAI_API_KEY: 'cloud-azure-secret',
 				MOSS_API_KEY: 'cloud-moss-secret',
 			},
@@ -163,7 +164,7 @@ test('deploy HTTP routes use environment credentials and reject browser configur
 		])
 		const mai = await fetch(`${url}/mai/config`)
 		assert.deepEqual(await mai.json(), {
-			host: 'transcription.example',
+			configured: true,
 			deployment: 'cloud-transcription',
 			localPath: '/mai/realtime',
 		})
@@ -177,7 +178,10 @@ test('deploy HTTP routes use environment credentials and reject browser configur
 		})
 		assert.equal(chat.status, 200)
 		const text = await chat.text()
-		assert.doesNotMatch(text, /cloud-chat-secret|cloud-azure-secret|cloud-moss-secret|stale-secret/)
+		assert.doesNotMatch(
+			text,
+			/cloud-chat-secret|cloud-azure-secret|cloud-moss-secret|lky_test_secret|stale-secret/,
+		)
 		assert.deepEqual(received, {
 			baseURL,
 			model: 'cloud-chat',

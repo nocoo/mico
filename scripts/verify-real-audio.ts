@@ -176,8 +176,10 @@ export async function runRealAudioVerification(args: RealAudioArgs) {
 	if (args.chunkSize !== undefined) env.MICO_LECTURE_CHUNK_SIZE = String(args.chunkSize)
 
 	const config = loadAiConfig(env)
-	if (!config.mai.host || !config.mai.apiKey || !config.mai.deployment) {
-		throw new Error('Missing real MAI configuration in .env / runtime env')
+	if (!config.mai.baseUrl || !config.mai.apiKey || !config.mai.deployment) {
+		throw new Error(
+			'Missing Larky MAI configuration (LARKY_MAI_BASE_URL / LARKY_API_KEY in env, .env, or ~/.config/larky/keys/mico.env)',
+		)
 	}
 
 	const directory = mkdtempSync(join(tmpdir(), 'mico-real-audio-e2e-'))
