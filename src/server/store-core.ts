@@ -89,6 +89,11 @@ const SHAPE_TYPES = new Set<string>([
 	'connector',
 ])
 export const MAX_CANVAS_IMAGES = 5
+export const DEFAULT_UNATTACHED_IMAGE_TTL_MS = 5 * 60 * 1000
+export const DEFAULT_MAX_TENANT_IMAGES = 100
+export const DEFAULT_MAX_TENANT_BYTES = 250 * 1024 * 1024
+export const DEFAULT_MAX_OWNER_IMAGES = 20
+export const DEFAULT_MAX_OWNER_BYTES = 50 * 1024 * 1024
 const MAX_HTML_LENGTH = 200_000
 const MAX_ACTION_ITEMS = 200
 const MAX_ACTION_ITEM_TEXT = 6000
@@ -772,10 +777,20 @@ function imageAssetsTable(dialect: SqlDialect): string {
 		content_type TEXT NOT NULL,
 		bytes ${binaryType},
 		size INTEGER NOT NULL,
+		owner_id TEXT NOT NULL DEFAULT '',
+		attached INTEGER NOT NULL DEFAULT 0,
+		expires_at TEXT,
 		created_at TEXT NOT NULL,
 		PRIMARY KEY (tenant_id, id)
 	)`
 }
+
+const IMAGE_ASSET_INDEXES = `
+	CREATE INDEX IF NOT EXISTS idx_image_assets_unattached_expiry
+		ON image_assets (tenant_id, attached, expires_at);
+	CREATE INDEX IF NOT EXISTS idx_image_assets_tenant_owner
+		ON image_assets (tenant_id, owner_id);
+`
 
 const TABLE_IMAGE_ASSETS = imageAssetsTable('sqlite')
 
@@ -811,10 +826,29 @@ const STATEMENTS = {
 		'INSERT INTO tenants (id, active_canvas_id, state_version, created_at) VALUES (?, NULL, 0, ?) ON CONFLICT(id) DO NOTHING',
 	saveActiveCanvas: 'UPDATE tenants SET active_canvas_id = ? WHERE id = ?',
 	bumpStateVersion: 'UPDATE tenants SET state_version = state_version + 1 WHERE id = ?',
-	listImageIds: 'SELECT id FROM image_assets WHERE tenant_id = ?',
+	listActiveImages:
+		'SELECT id, owner_id, attached FROM image_assets WHERE (attached = 1 OR expires_at IS NULL OR expires_at > ?) AND tenant_id = ?',
 	insertImage:
-		'INSERT INTO image_assets (id, content_type, bytes, size, created_at, tenant_id) VALUES (?, ?, ?, ?, ?, ?)',
-	findImage: 'SELECT content_type, bytes FROM image_assets WHERE id = ? AND tenant_id = ?',
+		'INSERT INTO image_assets (id, content_type, bytes, size, owner_id, attached, expires_at, created_at, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+	findImage:
+		'SELECT content_type, bytes, attached, expires_at FROM image_assets WHERE id = ? AND tenant_id = ?',
+	deleteImage: 'DELETE FROM image_assets WHERE id = ? AND tenant_id = ?',
+	attachImage:
+		'UPDATE image_assets SET attached = 1, expires_at = NULL WHERE id = ? AND tenant_id = ?',
+	tenantImageUsage:
+		'SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM image_assets WHERE tenant_id = ?',
+	ownerImageUsage:
+		'SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM image_assets WHERE owner_id = ? AND tenant_id = ?',
+	listExpiredImages:
+		'SELECT id FROM image_assets WHERE attached = 0 AND expires_at IS NOT NULL AND expires_at <= ? AND tenant_id = ?',
+	deleteExpiredImages:
+		'DELETE FROM image_assets WHERE attached = 0 AND expires_at IS NOT NULL AND expires_at <= ? AND tenant_id = ?',
+	nextImageExpiry:
+		'SELECT MIN(expires_at) AS expires_at FROM image_assets WHERE attached = 0 AND expires_at IS NOT NULL AND tenant_id = ?',
+	listAllExpiredImages:
+		'SELECT tenant_id, id FROM image_assets WHERE attached = 0 AND expires_at IS NOT NULL AND expires_at <= ?',
+	deleteAllExpiredImages:
+		'DELETE FROM image_assets WHERE attached = 0 AND expires_at IS NOT NULL AND expires_at <= ?',
 	legacyBoard: 'SELECT revision, shapes FROM board WHERE id = 1',
 	dropLegacyBoard: 'DROP TABLE board',
 	objectOwners:
@@ -850,16 +884,47 @@ function validTenantId(value: unknown): string {
 	return value
 }
 
+export interface ImagePolicyOptions {
+	readonly unattachedTtlMs?: number
+	readonly maxTenantImages?: number
+	readonly maxTenantBytes?: number
+	readonly maxOwnerImages?: number
+	readonly maxOwnerBytes?: number
+	readonly now?: () => number
+}
+
+interface ResolvedImagePolicy {
+	readonly unattachedTtlMs: number
+	readonly maxTenantImages: number
+	readonly maxTenantBytes: number
+	readonly maxOwnerImages: number
+	readonly maxOwnerBytes: number
+	readonly now: () => number
+}
+
+function resolveImagePolicy(options?: ImagePolicyOptions): ResolvedImagePolicy {
+	return {
+		unattachedTtlMs: options?.unattachedTtlMs ?? DEFAULT_UNATTACHED_IMAGE_TTL_MS,
+		maxTenantImages: options?.maxTenantImages ?? DEFAULT_MAX_TENANT_IMAGES,
+		maxTenantBytes: options?.maxTenantBytes ?? DEFAULT_MAX_TENANT_BYTES,
+		maxOwnerImages: options?.maxOwnerImages ?? DEFAULT_MAX_OWNER_IMAGES,
+		maxOwnerBytes: options?.maxOwnerBytes ?? DEFAULT_MAX_OWNER_BYTES,
+		now: options?.now ?? (() => Date.now()),
+	}
+}
+
 export interface BoardStoreOptions {
 	readonly sql: Sql
 	readonly blobs?: BlobStore
 	readonly ownsSql?: boolean
+	readonly imagePolicy?: ImagePolicyOptions
 }
 
 export class CoreBoardStore {
 	private readonly driver: Sql
 	private readonly blobs: BlobStore | undefined
 	private readonly ownsSql: boolean
+	private readonly imagePolicy: ResolvedImagePolicy
 	private readonly ready: Promise<void>
 	private readonly serialize: <T>(operation: () => Promise<T>) => Promise<T>
 	private readonly exclusive: <T>(operation: () => Promise<T>) => Promise<T>
@@ -872,6 +937,7 @@ export class CoreBoardStore {
 		this.driver = options.sql
 		this.blobs = options.blobs
 		this.ownsSql = options.ownsSql ?? true
+		this.imagePolicy = resolveImagePolicy(options.imagePolicy)
 		this.serialize = createMutex()
 		this.ready = this.initialize()
 		void this.ready.catch(() => undefined)
@@ -910,9 +976,38 @@ export class CoreBoardStore {
 		const tenantId = validTenantId(scope.tenantId)
 		const existing = this.tenants.get(tenantId)
 		if (existing) return existing
-		const created = new TenantStore(this.exclusive, this.driver, tenantId, this.blobs)
+		const created = new TenantStore(
+			this.exclusive,
+			this.driver,
+			tenantId,
+			this.blobs,
+			undefined,
+			this.imagePolicy,
+		)
 		this.tenants.set(tenantId, created)
 		return created
+	}
+
+	async pruneExpiredImages(): Promise<number> {
+		const nowIso = new Date(this.imagePolicy.now()).toISOString()
+		const expired = await this.exclusive(() =>
+			this.driver.transaction(async (tx) => {
+				const rows = await tx.all<{ tenant_id: string; id: string }>(
+					STATEMENTS.listAllExpiredImages,
+					[nowIso],
+				)
+				if (rows.length > 0) {
+					await tx.run(STATEMENTS.deleteAllExpiredImages, [nowIso])
+				}
+				return rows
+			}),
+		)
+		if (this.blobs && expired.length > 0) {
+			await Promise.allSettled(
+				expired.map((row) => this.blobs?.delete(imageBlobKey(row.tenant_id, row.id))),
+			)
+		}
+		return expired.length
 	}
 
 	get sql(): Sql {
@@ -961,7 +1056,34 @@ export class CoreBoardStore {
 				await this.migrateLocalTenant(tx)
 				await this.migrateLegacyBoard(tx)
 			}
+			await this.ensureImageAssetColumns(tx)
+			await tx.exec(IMAGE_ASSET_INDEXES)
 		})
+	}
+
+	private async ensureImageAssetColumns(tx: SqlTransaction): Promise<void> {
+		if (this.driver.dialect === 'sqlite') {
+			const columns = new Set(
+				(await tx.all<{ name: string }>('PRAGMA table_info(image_assets)')).map((col) => col.name),
+			)
+			if (!columns.has('owner_id')) {
+				await tx.exec("ALTER TABLE image_assets ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''")
+			}
+			if (!columns.has('attached')) {
+				await tx.exec('ALTER TABLE image_assets ADD COLUMN attached INTEGER NOT NULL DEFAULT 1')
+			}
+			if (!columns.has('expires_at')) {
+				await tx.exec('ALTER TABLE image_assets ADD COLUMN expires_at TEXT')
+			}
+			return
+		}
+		await tx.exec(
+			[
+				"ALTER TABLE image_assets ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT ''",
+				'ALTER TABLE image_assets ADD COLUMN IF NOT EXISTS attached INTEGER NOT NULL DEFAULT 1',
+				'ALTER TABLE image_assets ADD COLUMN IF NOT EXISTS expires_at TEXT',
+			].join(';\n'),
+		)
 	}
 
 	private async migrateLocalTenant(tx: SqlTransaction): Promise<void> {
@@ -974,7 +1096,7 @@ export class CoreBoardStore {
 			TABLE_IMAGE_ASSETS,
 			"INSERT INTO canvases (tenant_id, id, name, revision, shapes, created_at, updated_at) SELECT 'local', id, name, revision, shapes, created_at, updated_at FROM legacy_canvases",
 			hasImages
-				? "INSERT INTO image_assets (tenant_id, id, content_type, bytes, size, created_at) SELECT 'local', id, content_type, bytes, size, created_at FROM legacy_image_assets"
+				? "INSERT INTO image_assets (tenant_id, id, content_type, bytes, size, owner_id, attached, expires_at, created_at) SELECT 'local', id, content_type, bytes, size, '', 1, NULL, created_at FROM legacy_image_assets"
 				: '',
 			`INSERT INTO tenants (id, active_canvas_id, state_version, created_at) SELECT 'local', (SELECT value FROM settings WHERE key = 'activeCanvasId'), COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'stateVersion'), 0), '${new Date().toISOString()}'`,
 			'DROP TABLE legacy_canvases',
@@ -1011,6 +1133,7 @@ export class TenantStore {
 	private readonly sql: Sql
 	private readonly exclusive: <T>(operation: () => Promise<T>) => Promise<T>
 	private readonly blobs: BlobStore | undefined
+	private readonly imagePolicy: ResolvedImagePolicy
 	private bootstrap: Promise<void> | undefined
 	private readonly demoActor?: () => DemoActor
 
@@ -1020,16 +1143,25 @@ export class TenantStore {
 		tenantId: string,
 		blobs?: BlobStore,
 		demoActor?: () => DemoActor,
+		imagePolicy?: ResolvedImagePolicy,
 	) {
 		this.exclusive = exclusive
 		this.sql = sql
 		this.tenantId = tenantId
 		this.demoActor = demoActor
 		this.blobs = blobs
+		this.imagePolicy = imagePolicy ?? resolveImagePolicy()
 	}
 
 	forDemoParticipant(actor: () => DemoActor): TenantStore {
-		const scoped = new TenantStore(this.exclusive, this.sql, this.tenantId, this.blobs, actor)
+		const scoped = new TenantStore(
+			this.exclusive,
+			this.sql,
+			this.tenantId,
+			this.blobs,
+			actor,
+			this.imagePolicy,
+		)
 		scoped.bootstrap = this.bootstrap
 		return scoped
 	}
@@ -1135,9 +1267,90 @@ export class TenantStore {
 		return first.id
 	}
 
-	private async listImageAssetIds(tx: SqlTransaction): Promise<Set<string>> {
-		const rows = await tx.all<{ id: string }>(STATEMENTS.listImageIds)
-		return new Set(rows.map((row) => row.id))
+	private async listActiveImages(
+		tx: SqlTransaction,
+		nowIso = new Date(this.imagePolicy.now()).toISOString(),
+	): Promise<Map<string, { ownerId: string; attached: boolean }>> {
+		const rows = await tx.all<{ id: string; owner_id: string; attached: number }>(
+			STATEMENTS.listActiveImages,
+			[nowIso],
+		)
+		return new Map(
+			rows.map((row) => [row.id, { ownerId: row.owner_id, attached: Number(row.attached) === 1 }]),
+		)
+	}
+
+	private async listImageAssetIds(
+		tx: SqlTransaction,
+		nowIso = new Date(this.imagePolicy.now()).toISOString(),
+	): Promise<Set<string>> {
+		return new Set((await this.listActiveImages(tx, nowIso)).keys())
+	}
+
+	private async pruneExpiredImagesTx(tx: SqlTransaction, nowIso: string): Promise<string[]> {
+		const rows = await tx.all<{ id: string }>(STATEMENTS.listExpiredImages, [nowIso])
+		if (rows.length > 0) {
+			await tx.run(STATEMENTS.deleteExpiredImages, [nowIso])
+		}
+		return rows.map((row) => row.id)
+	}
+
+	private async deleteImageBlobs(ids: readonly string[]): Promise<void> {
+		if (!this.blobs || ids.length === 0) return
+		await Promise.allSettled(ids.map((id) => this.blobs?.delete(imageBlobKey(this.tenantId, id))))
+	}
+
+	private async enforceImageQuotas(
+		tx: SqlTransaction,
+		ownerId: string,
+		incomingBytes: number,
+	): Promise<void> {
+		const tenantUsage = await tx.get<{ count: number | string; bytes: number | string }>(
+			STATEMENTS.tenantImageUsage,
+		)
+		const tenantCount = Number(tenantUsage?.count ?? 0)
+		const tenantBytes = Number(tenantUsage?.bytes ?? 0)
+		if (
+			tenantCount + 1 > this.imagePolicy.maxTenantImages ||
+			tenantBytes + incomingBytes > this.imagePolicy.maxTenantBytes
+		) {
+			throw new OperationError(429, 'IMAGE_QUOTA_EXCEEDED', 'Tenant image storage quota exceeded')
+		}
+		if (ownerId !== '') {
+			const ownerUsage = await tx.get<{ count: number | string; bytes: number | string }>(
+				STATEMENTS.ownerImageUsage,
+				[ownerId],
+			)
+			const ownerCount = Number(ownerUsage?.count ?? 0)
+			const ownerBytes = Number(ownerUsage?.bytes ?? 0)
+			if (
+				ownerCount + 1 > this.imagePolicy.maxOwnerImages ||
+				ownerBytes + incomingBytes > this.imagePolicy.maxOwnerBytes
+			) {
+				throw new OperationError(
+					429,
+					'IMAGE_QUOTA_EXCEEDED',
+					'Participant image storage quota exceeded',
+				)
+			}
+		}
+	}
+
+	async pruneExpiredImages(): Promise<number> {
+		const nowIso = new Date(this.imagePolicy.now()).toISOString()
+		const expiredIds = await this.run((tx) => this.pruneExpiredImagesTx(tx, nowIso))
+		await this.deleteImageBlobs(expiredIds)
+		return expiredIds.length
+	}
+
+	async nextUnattachedImageExpiry(): Promise<number | undefined> {
+		const row = await this.run(
+			(tx) => tx.get<{ expires_at: string | null }>(STATEMENTS.nextImageExpiry),
+			TenantStore.SNAPSHOT,
+		)
+		if (!row?.expires_at) return undefined
+		const parsed = Date.parse(row.expires_at)
+		return Number.isFinite(parsed) ? parsed : undefined
 	}
 
 	// Reads never persist their normalization; the next board write stores the
@@ -1351,7 +1564,7 @@ export class TenantStore {
 		}, TenantStore.SNAPSHOT)
 	}
 
-	placeGeneratedImage(request: GeneratedImagePlacement): Promise<{
+	async placeGeneratedImage(request: GeneratedImagePlacement): Promise<{
 		canvasId: string
 		canvas: CanvasSummary
 		board: Board
@@ -1359,7 +1572,7 @@ export class TenantStore {
 		position: { x: number; y: number; w: number; h: number }
 		backgroundApplied: boolean
 	}> {
-		return this.run(async (tx) => {
+		const { result, expiredIds } = await this.run(async (tx) => {
 			const canvasId = validCanvasId(request.canvasId)
 			const w = request.w
 			const h = request.h
@@ -1381,6 +1594,8 @@ export class TenantStore {
 				throw new OperationError(400, 'INVALID_REQUEST', 'Generated image bytes must be non-empty')
 			}
 
+			const now = new Date(this.imagePolicy.now()).toISOString()
+			const expired = await this.pruneExpiredImagesTx(tx, now)
 			const row = await this.requireRow(tx, canvasId)
 			const board = await this.parseRow(tx, row)
 			if (board.shapes.filter((shape) => shape.type === 'image').length >= MAX_CANVAS_IMAGES) {
@@ -1400,7 +1615,6 @@ export class TenantStore {
 			}
 
 			const imageId = globalThis.crypto.randomUUID()
-			const now = new Date().toISOString()
 			const next = cloneBoard(board)
 			const shape: Shape = {
 				id: request.shapeId,
@@ -1427,7 +1641,7 @@ export class TenantStore {
 				}
 			}
 
-			const assetIds = await this.listImageAssetIds(tx)
+			const assetIds = await this.listImageAssetIds(tx, now)
 			assetIds.add(imageId)
 			validateBoardState(next, assetIds)
 			if (next.shapes.filter((item) => item.type === 'image').length > MAX_CANVAS_IMAGES) {
@@ -1438,6 +1652,8 @@ export class TenantStore {
 				)
 			}
 			await this.authorizeObjectChanges(tx, canvasId, board, next, new Set(), new Set([shape.id]))
+			const ownerId = this.demoActor ? this.demoActor().participantId : ''
+			await this.enforceImageQuotas(tx, ownerId, request.bytes.byteLength)
 			await this.includeObjectOwners(tx, canvasId, next)
 			next.revision += 1
 			// Generated bytes take the same asset path as uploads: with a BlobStore
@@ -1453,6 +1669,9 @@ export class TenantStore {
 					'image/png',
 					blobKey ? null : request.bytes,
 					request.bytes.byteLength,
+					ownerId,
+					1,
+					null,
 					now,
 				])
 				const changes = await tx.run(STATEMENTS.updateBoard, [
@@ -1471,12 +1690,15 @@ export class TenantStore {
 				}
 				const updatedRow = await this.requireRow(tx, canvasId)
 				return {
-					canvasId,
-					canvas: await this.summaryOf(tx, updatedRow),
-					board: cloneBoard(next),
-					imageId,
-					position,
-					backgroundApplied,
+					expiredIds: expired,
+					result: {
+						canvasId,
+						canvas: await this.summaryOf(tx, updatedRow),
+						board: cloneBoard(next),
+						imageId,
+						position,
+						backgroundApplied,
+					},
 				}
 			} catch (error) {
 				if (this.blobs && blobKey) {
@@ -1485,6 +1707,8 @@ export class TenantStore {
 				throw error
 			}
 		})
+		await this.deleteImageBlobs(expiredIds)
+		return result
 	}
 
 	getCanvas(canvasId: string): Promise<CanvasDetail> {
@@ -1508,29 +1732,53 @@ export class TenantStore {
 		bytes: Uint8Array,
 		contentType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
 	): Promise<string> {
+		const actor = this.demoActor?.()
+		const ownerId = actor?.participantId ?? ''
 		const id = globalThis.crypto.randomUUID()
+		const nowMs = this.imagePolicy.now()
+		const nowIso = new Date(nowMs).toISOString()
+		const expiresAt = new Date(nowMs + this.imagePolicy.unattachedTtlMs).toISOString()
+
 		if (!this.blobs) {
 			return this.run(async (tx) => {
+				await this.pruneExpiredImagesTx(tx, nowIso)
+				await this.enforceImageQuotas(tx, ownerId, bytes.byteLength)
 				await tx.run(STATEMENTS.insertImage, [
 					id,
 					contentType,
 					bytes,
 					bytes.byteLength,
-					new Date().toISOString(),
+					ownerId,
+					0,
+					expiresAt,
+					nowIso,
 				])
 				return id
 			})
 		}
+
+		// Reclaim expired unattached objects and enforce quotas before writing to remote blob storage.
+		const expiredIds = await this.run(async (tx) => {
+			const expired = await this.pruneExpiredImagesTx(tx, nowIso)
+			await this.enforceImageQuotas(tx, ownerId, bytes.byteLength)
+			return expired
+		})
+		await this.deleteImageBlobs(expiredIds)
+
 		const key = imageBlobKey(this.tenantId, id)
 		await this.blobs.put(key, bytes, contentType)
 		try {
 			return await this.run(async (tx) => {
+				await this.enforceImageQuotas(tx, ownerId, bytes.byteLength)
 				await tx.run(STATEMENTS.insertImage, [
 					id,
 					contentType,
 					null,
 					bytes.byteLength,
-					new Date().toISOString(),
+					ownerId,
+					0,
+					expiresAt,
+					nowIso,
 				])
 				return id
 			})
@@ -1542,21 +1790,47 @@ export class TenantStore {
 
 	async getImage(id: unknown): Promise<{ bytes: Uint8Array; contentType: string } | undefined> {
 		const assetId = this.validImageId(id)
-		const row = await this.run((tx) =>
-			tx.get<{ content_type: string; bytes: Uint8Array | null }>(STATEMENTS.findImage, [assetId]),
-		)
+		const nowIso = new Date(this.imagePolicy.now()).toISOString()
+		const row = await this.run(async (tx) => {
+			const found = await tx.get<{
+				content_type: string
+				bytes: Uint8Array | null
+				attached: number
+				expires_at: string | null
+			}>(STATEMENTS.findImage, [assetId])
+			if (!found) return undefined
+			if (Number(found.attached) === 0 && found.expires_at !== null && found.expires_at <= nowIso) {
+				await tx.run(STATEMENTS.deleteImage, [assetId])
+				return { expired: true as const }
+			}
+			return { expired: false as const, contentType: found.content_type, bytes: found.bytes }
+		})
 		if (!row) return undefined
+		if (row.expired) {
+			await this.deleteImageBlobs([assetId])
+			return undefined
+		}
 		if (!this.blobs) {
 			if (!row.bytes) return undefined
-			return { bytes: new Uint8Array(row.bytes), contentType: row.content_type }
+			return { bytes: new Uint8Array(row.bytes), contentType: row.contentType }
 		}
 		const object = await this.blobs.get(imageBlobKey(this.tenantId, assetId))
 		if (!object) return undefined
-		return { bytes: object.bytes, contentType: row.content_type || object.contentType }
+		return { bytes: object.bytes, contentType: row.contentType || object.contentType }
 	}
 
-	apply(request: unknown): Promise<Board> {
-		return this.run(async (tx) => (await this.applyOperations(tx, request)).board)
+	private async runApplyOperations(request: unknown): Promise<{
+		canvasId: string
+		canvas: CanvasSummary
+		board: Board
+	}> {
+		const { result, expiredIds } = await this.run((tx) => this.applyOperations(tx, request))
+		await this.deleteImageBlobs(expiredIds)
+		return result
+	}
+
+	async apply(request: unknown): Promise<Board> {
+		return (await this.runApplyOperations(request)).board
 	}
 
 	applyRequest(request: unknown): Promise<{
@@ -1564,16 +1838,19 @@ export class TenantStore {
 		canvas: CanvasSummary
 		board: Board
 	}> {
-		return this.run((tx) => this.applyOperations(tx, request))
+		return this.runApplyOperations(request)
 	}
 
 	private async applyOperations(
 		tx: SqlTransaction,
 		request: unknown,
 	): Promise<{
-		canvasId: string
-		canvas: CanvasSummary
-		board: Board
+		expiredIds: string[]
+		result: {
+			canvasId: string
+			canvas: CanvasSummary
+			board: Board
+		}
 	}> {
 		if (!isObject(request)) invalid('request must be an object')
 		if (!hasExactKeys(request, ['operations'], ['expectedRevision', 'canvasId'])) {
@@ -1583,6 +1860,8 @@ export class TenantStore {
 		const canvasId = Object.hasOwn(request, 'canvasId')
 			? validCanvasId(request.canvasId)
 			: await this.activeCanvasId(tx)
+		const nowIso = new Date(this.imagePolicy.now()).toISOString()
+		const expiredIds = await this.pruneExpiredImagesTx(tx, nowIso)
 		const row = await this.requireRow(tx, canvasId)
 		const board = await this.parseRow(tx, row)
 		if (Object.hasOwn(request, 'expectedRevision')) {
@@ -1607,7 +1886,9 @@ export class TenantStore {
 		const createdObjects = new Set<string>()
 		const labelHeightAdjustments = new Map<string, number>()
 		const cascaded = new Set<string>()
-		const assetIds = await this.listImageAssetIds(tx)
+		const attachingImageIds = new Set<string>()
+		const activeImages = await this.listActiveImages(tx, nowIso)
+		const assetIds = new Set(activeImages.keys())
 		let createsImage = false
 		for (const operation of request.operations as Operation[]) {
 			if (!isObject(operation)) invalid('operation must be an object')
@@ -1622,13 +1903,16 @@ export class TenantStore {
 				) {
 					invalid(`labeled note height must be at least ${NOTE_MIN_LABELED_HEIGHT}`)
 				}
-				if (operation.shape.type === 'image') createsImage = true
-				if (operation.shape.type === 'image' && !assetIds.has(operation.shape.imageId ?? '')) {
-					throw new OperationError(
-						400,
-						'MISSING_IMAGE_ASSET',
-						`image references missing asset ${operation.shape.imageId}`,
-					)
+				if (operation.shape.type === 'image') {
+					createsImage = true
+					if (!assetIds.has(operation.shape.imageId ?? '')) {
+						throw new OperationError(
+							400,
+							'MISSING_IMAGE_ASSET',
+							`image references missing asset ${operation.shape.imageId}`,
+						)
+					}
+					if (operation.shape.imageId) attachingImageIds.add(operation.shape.imageId)
 				}
 				if (
 					operation.shape.type === 'frame' &&
@@ -1661,7 +1945,10 @@ export class TenantStore {
 					invalid('invalid restore index')
 				validateShapeShape(operation.shape)
 				ownershipTargets.add(operation.shape.id)
-				if (operation.shape.type === 'image') createsImage = true
+				if (operation.shape.type === 'image') {
+					createsImage = true
+					if (operation.shape.imageId) attachingImageIds.add(operation.shape.imageId)
+				}
 				labelHeightAdjustments.delete(operation.shape.id)
 				next.shapes = next.shapes.filter((shape) => shape.id !== operation.shape.id)
 				next.shapes.splice(Math.min(operation.index, next.shapes.length), 0, operation.shape)
@@ -1713,6 +2000,7 @@ export class TenantStore {
 							`image references missing asset ${updated.imageId}`,
 						)
 					}
+					if (updated.imageId) attachingImageIds.add(updated.imageId)
 				}
 				validateShapeShape(updated)
 				if (updated.type === 'connector') {
@@ -1815,9 +2103,37 @@ export class TenantStore {
 			)
 		}
 		await this.authorizeObjectChanges(tx, canvasId, board, next, ownershipTargets, createdObjects)
+		if (attachingImageIds.size > 0) {
+			const actor = this.demoActor?.()
+			for (const imageId of attachingImageIds) {
+				const asset = activeImages.get(imageId)
+				if (!asset) {
+					throw new OperationError(
+						400,
+						'MISSING_IMAGE_ASSET',
+						`image references missing asset ${imageId}`,
+					)
+				}
+				if (
+					actor &&
+					!asset.attached &&
+					asset.ownerId !== '' &&
+					asset.ownerId !== actor.participantId
+				) {
+					throw new OperationError(
+						403,
+						'IMAGE_OWNER_MISMATCH',
+						'Cannot attach an image uploaded by another participant',
+					)
+				}
+				if (!asset.attached) {
+					await tx.run(STATEMENTS.attachImage, [imageId])
+				}
+			}
+		}
 		await this.includeObjectOwners(tx, canvasId, next)
 		if (request.operations.length > 0) next.revision += 1
-		const updatedAt = new Date().toISOString()
+		const updatedAt = new Date(this.imagePolicy.now()).toISOString()
 		const changes = await tx.run(STATEMENTS.updateBoard, [
 			next.revision,
 			JSON.stringify(next.shapes),
@@ -1834,9 +2150,12 @@ export class TenantStore {
 		}
 		const updatedRow = await this.requireRow(tx, canvasId)
 		return {
-			canvasId,
-			canvas: await this.summaryOf(tx, updatedRow),
-			board: cloneBoard(next),
+			expiredIds,
+			result: {
+				canvasId,
+				canvas: await this.summaryOf(tx, updatedRow),
+				board: cloneBoard(next),
+			},
 		}
 	}
 

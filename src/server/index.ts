@@ -412,6 +412,10 @@ export function createDaemon(
 		return created
 	}
 	const imageGeneration = imageGenerationFor(LOCAL_TENANT.tenantId)
+	const imageCleanupTimer = setInterval(() => {
+		void boards.pruneExpiredImages().catch(() => undefined)
+	}, 60_000)
+	imageCleanupTimer.unref()
 
 	function isAllowedHost(host: string | undefined, pathname: string): boolean {
 		if (runtimeConfig.publicOrigin) {
@@ -1111,6 +1115,7 @@ export function createDaemon(
 		wss,
 		close(): Promise<void> {
 			closing ??= new Promise<void>((resolveClose, rejectClose) => {
+				clearInterval(imageCleanupTimer)
 				auth.close()
 				whiteboards.close()
 				const timeout = setTimeout(() => server.closeAllConnections(), 5000)

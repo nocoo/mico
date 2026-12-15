@@ -77,11 +77,11 @@ export class BoardDurableObject extends DurableObject<CloudflareEnv> {
 			schedule: (roomId, delayMs) => {
 				const fireAt = Date.now() + delayMs
 				this.upsertMeta(KEY_ALARM, JSON.stringify({ roomId, fireAt }))
-				ctx.waitUntil(ctx.storage.setAlarm(fireAt))
+				ctx.waitUntil(this.syncAlarm())
 			},
 			cancel: () => {
 				this.deleteMeta(KEY_ALARM)
-				ctx.waitUntil(ctx.storage.deleteAlarm())
+				ctx.waitUntil(this.syncAlarm())
 			},
 		}
 
@@ -245,6 +245,9 @@ export class BoardDurableObject extends DurableObject<CloudflareEnv> {
 			imageCorsOrigin: corsOrigin,
 			includePreviews: url.searchParams.get('previews') !== '0',
 		})
+		if (request.method === 'POST' && url.pathname === '/api/images' && response?.status === 200) {
+			this.ctx.waitUntil(this.syncAlarm())
+		}
 		return response ?? errorResponse(404, 'NOT_FOUND', 'Endpoint not found', corsOrigin)
 	}
 
@@ -271,17 +274,41 @@ export class BoardDurableObject extends DurableObject<CloudflareEnv> {
 		}
 	}
 
-	async alarm(): Promise<void> {
+	private readAutoApproveAlarm(): { roomId: string; fireAt: number } | undefined {
 		const raw = this.readMeta(KEY_ALARM)
-		this.deleteMeta(KEY_ALARM)
-		if (!raw) return
+		if (!raw) return undefined
 		try {
-			const parsed = JSON.parse(raw) as { roomId?: unknown }
-			if (typeof parsed.roomId === 'string') {
-				this.whiteboards.handleAutoApproveTimeout(parsed.roomId)
+			const parsed = JSON.parse(raw) as { roomId?: unknown; fireAt?: unknown }
+			if (typeof parsed.roomId === 'string' && typeof parsed.fireAt === 'number') {
+				return { roomId: parsed.roomId, fireAt: parsed.fireAt }
 			}
 		} catch {
 			// Ignore malformed alarm state.
 		}
+		this.deleteMeta(KEY_ALARM)
+		return undefined
+	}
+
+	private async syncAlarm(): Promise<void> {
+		const autoApprove = this.readAutoApproveAlarm()
+		const imageExpiry = await this.boards.forTenant(DEMO_TENANT).nextUnattachedImageExpiry()
+		const candidates = [autoApprove?.fireAt, imageExpiry].filter(
+			(value): value is number => typeof value === 'number' && Number.isFinite(value),
+		)
+		if (candidates.length === 0) {
+			await this.ctx.storage.deleteAlarm()
+			return
+		}
+		await this.ctx.storage.setAlarm(Math.max(Date.now(), Math.min(...candidates)))
+	}
+
+	async alarm(): Promise<void> {
+		const autoApprove = this.readAutoApproveAlarm()
+		if (autoApprove && autoApprove.fireAt <= Date.now()) {
+			this.deleteMeta(KEY_ALARM)
+			this.whiteboards.handleAutoApproveTimeout(autoApprove.roomId)
+		}
+		await this.boards.forTenant(DEMO_TENANT).pruneExpiredImages()
+		await this.syncAlarm()
 	}
 }

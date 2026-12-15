@@ -184,6 +184,7 @@ test('whiteboardUrl and canvasFetch scope tokens and meetingid only to appropria
 	await reconnectWhiteboard()
 
 	await canvasFetch('/api/operations', { method: 'POST', body: '{}' })
+	await canvasFetch('/api/images', { method: 'POST', body: new Uint8Array([1]) })
 	await canvasFetch('/api/ai/chat', { method: 'POST', body: '{}' })
 	await canvasFetch('/api/board')
 	await canvasFetch('https://other.example/external')
@@ -191,6 +192,7 @@ test('whiteboardUrl and canvasFetch scope tokens and meetingid only to appropria
 
 	assert.deepEqual(calls, [
 		{ url: 'https://mico.example/api/operations?meetingid=team-a', wbHeader: 'tok-reconnected' },
+		{ url: 'https://mico.example/api/images?meetingid=team-a', wbHeader: 'tok-reconnected' },
 		{ url: 'https://mico.example/api/ai/chat?meetingid=team-a', wbHeader: 'tok-reconnected' },
 		{ url: 'https://mico.example/api/board?meetingid=team-a', wbHeader: null },
 		{ url: 'https://other.example/external', wbHeader: null },

@@ -280,6 +280,9 @@ export async function handleCoreBoardRequest(
 
 		if (isPath('api', 'images')) {
 			if (request.method !== 'POST') return methodNotAllowed('POST, OPTIONS')
+			if (ctx.runtimeConfig.auth.mode === 'demo') {
+				ctx.whiteboards.demoActor(ctx.membership)
+			}
 			const contentLength = request.headers.get('content-length')
 			if (contentLength !== null && Number(contentLength) > MAX_IMAGE_BYTES) {
 				throw new OperationError(413, 'PAYLOAD_TOO_LARGE', 'Request body exceeds 10 MB')

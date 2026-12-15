@@ -102,6 +102,7 @@ export const canvasFetch: typeof fetch = (input, init) => {
 	const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
 	const isCanvasMutation =
 		(url.pathname === '/api/operations' && method === 'POST') ||
+		(url.pathname === '/api/images' && method === 'POST') ||
 		(/^\/api\/canvases\/[^/]+\/permissions$/.test(url.pathname) && method === 'PUT') ||
 		(url.pathname === '/api/canvases' && method === 'POST') ||
 		(url.pathname === '/api/active-canvas' && method === 'PUT') ||

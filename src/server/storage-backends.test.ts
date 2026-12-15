@@ -51,7 +51,20 @@ function createFakePgPool(): {
 			return { rows: [{ name: row?.name ?? null }], rowCount: 1 }
 		}
 		if (!values.length && trimmed.includes(';')) {
-			db.exec(toSqliteSql(trimmed).sql)
+			for (const statement of splitSqlStatements(trimmed)) {
+				runQuery(statement)
+			}
+			return { rows: [], rowCount: 0 }
+		}
+		const addColumnMatch = trimmed.match(
+			/^ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(\w+)\s+([\s\S]+)$/i,
+		)
+		if (addColumnMatch) {
+			const [, table, column, rest] = addColumnMatch
+			const existing = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
+			if (!existing.some((col) => col.name === column)) {
+				db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${rest}`)
+			}
 			return { rows: [], rowCount: 0 }
 		}
 		const { sql, isCount } = toSqliteSql(trimmed)
