@@ -147,7 +147,7 @@ test('production shares one origin for canvas API, events and provider routes', 
 			assert.equal(config.status, 200)
 			assert.deepEqual(await config.json(), {
 				configured: false,
-				deployment: 'mai-transcribe-2-streaming',
+				deployment: '',
 				localPath: '/mai/realtime',
 			})
 			assert.equal((await fetch(`${url}/mai/config`, { method: 'POST', headers })).status, 405)

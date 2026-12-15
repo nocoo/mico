@@ -79,7 +79,7 @@ export class MaiClient {
 	private readonly language: string | null
 	private readonly path: string
 
-	constructor({ path, model, language }: { path: string; model: string; language?: string }) {
+	constructor({ path, model = '', language }: { path: string; model?: string; language?: string }) {
 		this.path = path
 		this.model = model
 		this.language = language ?? null
@@ -117,6 +117,12 @@ export class MaiClient {
 			}
 			ws.onopen = () => {
 				this.emit('open', {})
+				const model = this.model.trim()
+				const language = this.language?.trim()
+				const transcription = {
+					...(model ? { model } : {}),
+					...(language ? { language } : {}),
+				}
 				this.send({
 					type: 'session.update',
 					event_id: 'configure-1',
@@ -125,10 +131,7 @@ export class MaiClient {
 						audio: {
 							input: {
 								format: { type: 'audio/pcm', rate: 16000 },
-								transcription: {
-									model: this.model,
-									...(this.language ? { language: this.language } : {}),
-								},
+								...(Object.keys(transcription).length > 0 ? { transcription } : {}),
 								turn_detection: null,
 								noise_reduction: null,
 							},

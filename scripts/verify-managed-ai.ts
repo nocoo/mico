@@ -114,7 +114,8 @@ export async function verifyManagedAi({
 				socket.on('close', () => {
 					if (!settled) finish(new Error('MAI closed before transcription completed'))
 				})
-				socket.on('open', () =>
+				socket.on('open', () => {
+					const maiDeployment = process.env.LARKY_MAI_DEPLOYMENT?.trim() || DEFAULT_MAI_DEPLOYMENT
 					socket.send(
 						JSON.stringify({
 							type: 'session.update',
@@ -124,10 +125,7 @@ export async function verifyManagedAi({
 									input: {
 										format: { type: 'audio/pcm', rate: 16000 },
 										transcription: {
-											model:
-												process.env.LARKY_MAI_DEPLOYMENT?.trim() ||
-												process.env.AZURE_OPENAI_DEPLOYMENT?.trim() ||
-												DEFAULT_MAI_DEPLOYMENT,
+											...(maiDeployment ? { model: maiDeployment } : {}),
 											language: 'en',
 										},
 										turn_detection: null,
@@ -136,8 +134,8 @@ export async function verifyManagedAi({
 								},
 							},
 						}),
-					),
-				)
+					)
+				})
 				socket.on('message', (data) => {
 					let event: Record<string, unknown>
 					try {

@@ -57,7 +57,7 @@ test('MAI queues session.update while Larky upstream is connecting and forwards 
 	const proxy = createMaiProxy({
 		baseUrl: 'https://larky.example.com/mai',
 		apiKey: 'lky_test_secret',
-		deployment: 'mai-transcribe-2-streaming',
+		deployment: '',
 		allowedOrigin,
 		createUpstream(url, options) {
 			upstreamApiKey = options.headers['api-key']
@@ -122,7 +122,7 @@ test('MAI closes a bounded connecting backlog with 1013 and closes upstream on c
 	const proxy = createMaiProxy({
 		baseUrl: 'https://larky.example.com/mai',
 		apiKey: 'lky_test_secret',
-		deployment: 'mai-transcribe-2-streaming',
+		deployment: '',
 		allowedOrigin: origin,
 		maxBacklogFrames: 1,
 		createUpstream() {

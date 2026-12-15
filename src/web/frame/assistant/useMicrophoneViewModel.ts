@@ -390,7 +390,7 @@ export function useMicrophoneViewModel({
 			if (!response.ok) throw new Error('Transcription configuration is unavailable.')
 			const config = (await response.json()) as MaiConfig
 			if (!current()) return
-			if (!config.configured || !config.deployment || !config.localPath) {
+			if (!config.configured || !config.localPath) {
 				throw new Error(
 					'Configure Larky MAI transcription (LARKY_MAI_BASE_URL and LARKY_API_KEY) before recording.',
 				)

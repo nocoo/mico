@@ -46,7 +46,7 @@ export const DEFAULT_CHAT_BASE_URL = 'http://127.0.0.1:3425/v1'
 export const DEFAULT_CHAT_MODEL = 'auto/gpt-6-sol'
 export const DEFAULT_CHAT_API_KEY = 'magpie'
 export const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5-flare'
-export const DEFAULT_MAI_DEPLOYMENT = 'mai-transcribe-2-streaming'
+export const DEFAULT_MAI_DEPLOYMENT = ''
 export const DEFAULT_MOSS_URL = 'wss://api.mosi.cn/v1/realtime?model=moss-live-1.0'
 
 const LARKY_ENV_KEYS = ['LARKY_MAI_BASE_URL', 'LARKY_API_KEY', 'LARKY_MAI_DEPLOYMENT'] as const
@@ -284,10 +284,7 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
 	}
 	const maiBaseUrl = validateLarkyMaiBaseUrl(env.LARKY_MAI_BASE_URL ?? '')
 	const maiApiKey = apiKey(env, 'LARKY_API_KEY')
-	const maiDeployment =
-		optionalModel(env, 'LARKY_MAI_DEPLOYMENT') ??
-		optionalModel(env, 'AZURE_OPENAI_DEPLOYMENT') ??
-		DEFAULT_MAI_DEPLOYMENT
+	const maiDeployment = optionalModel(env, 'LARKY_MAI_DEPLOYMENT') ?? DEFAULT_MAI_DEPLOYMENT
 	if (aiAuthMode === 'managed-identity' && baseURL) {
 		let chatUrl: URL
 		try {

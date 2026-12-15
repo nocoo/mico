@@ -102,6 +102,7 @@ test('laptop and local production builds keep the existing provider defaults', (
 		apiKey: 'magpie',
 		authMode: 'api-key',
 	})
+	assert.equal(DEFAULT_MAI_DEPLOYMENT, '')
 	assert.deepEqual(config.mai, { baseUrl: '', apiKey: '', deployment: DEFAULT_MAI_DEPLOYMENT })
 	assert.deepEqual(config.image, { endpoint: '', apiKey: '', model: DEFAULT_IMAGE_MODEL })
 	assert.deepEqual(config.moss, { url: DEFAULT_MOSS_URL, apiKey: '' })
@@ -212,7 +213,7 @@ test('managed identity uses Azure hosts for chat while MAI uses Larky gateway', 
 	assert.equal(config.chat.apiKey, '')
 	assert.equal(config.mai.baseUrl, 'https://larky.example.com/mai')
 	assert.equal(config.mai.apiKey, 'lky_test_secret')
-	assert.equal(config.mai.deployment, 'voice-deployment')
+	assert.equal(config.mai.deployment, '')
 
 	assert.throws(
 		() =>

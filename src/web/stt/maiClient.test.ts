@@ -208,3 +208,64 @@ test('MaiClient opens session, routes transcription events, sends PCM chunks and
 	MockMaiSocket.instances[1].onclose?.({ code: 1006, reason: 'lost' })
 	await assert.rejects(failPromise, /Connection closed 1006 lost/)
 })
+
+test('MaiClient omits model/transcription when gateway manages MAI model mapping', async () => {
+	Object.defineProperty(globalThis, 'WebSocket', { configurable: true, value: MockMaiSocket })
+	Object.defineProperty(globalThis, 'location', {
+		configurable: true,
+		value: { protocol: 'https:', host: 'mico.example' },
+	})
+	Object.defineProperty(globalThis, 'window', {
+		configurable: true,
+		value: {
+			location: { search: '' },
+			setTimeout: globalThis.setTimeout,
+			clearTimeout: globalThis.clearTimeout,
+		},
+	})
+
+	const gatewayClient = new MaiClient({ path: '/mai/realtime', model: '' })
+	const gatewayOpen = gatewayClient.open()
+	const gatewayWs = MockMaiSocket.instances[0]
+	gatewayWs.onopen?.()
+	assert.deepEqual(JSON.parse(gatewayWs.sent[0]), {
+		type: 'session.update',
+		event_id: 'configure-1',
+		session: {
+			type: 'transcription',
+			audio: {
+				input: {
+					format: { type: 'audio/pcm', rate: 16000 },
+					turn_detection: null,
+					noise_reduction: null,
+				},
+			},
+		},
+	})
+	gatewayWs.onmessage?.({ data: JSON.stringify({ type: 'session.updated' }) })
+	await gatewayOpen
+	gatewayClient.close()
+
+	const langOnlyClient = new MaiClient({ path: '/mai/realtime', model: '  ', language: 'zh' })
+	const langOnlyOpen = langOnlyClient.open()
+	const langOnlyWs = MockMaiSocket.instances[1]
+	langOnlyWs.onopen?.()
+	assert.deepEqual(JSON.parse(langOnlyWs.sent[0]), {
+		type: 'session.update',
+		event_id: 'configure-1',
+		session: {
+			type: 'transcription',
+			audio: {
+				input: {
+					format: { type: 'audio/pcm', rate: 16000 },
+					transcription: { language: 'zh' },
+					turn_detection: null,
+					noise_reduction: null,
+				},
+			},
+		},
+	})
+	langOnlyWs.onmessage?.({ data: JSON.stringify({ type: 'session.updated' }) })
+	await langOnlyOpen
+	langOnlyClient.close()
+})

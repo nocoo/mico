@@ -176,7 +176,7 @@ export async function runRealAudioVerification(args: RealAudioArgs) {
 	if (args.chunkSize !== undefined) env.MICO_LECTURE_CHUNK_SIZE = String(args.chunkSize)
 
 	const config = loadAiConfig(env)
-	if (!config.mai.baseUrl || !config.mai.apiKey || !config.mai.deployment) {
+	if (!config.mai.baseUrl || !config.mai.apiKey) {
 		throw new Error(
 			'Missing Larky MAI configuration (LARKY_MAI_BASE_URL / LARKY_API_KEY in env, .env, or ~/.config/larky/keys/mico.env)',
 		)

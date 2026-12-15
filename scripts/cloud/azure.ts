@@ -96,7 +96,6 @@ export function azureTarget(env: NodeJS.ProcessEnv): AzureTarget {
 			LARKY_MAI_BASE_URL: env.LARKY_MAI_BASE_URL,
 			LARKY_API_KEY: env.LARKY_API_KEY,
 			LARKY_MAI_DEPLOYMENT: env.LARKY_MAI_DEPLOYMENT,
-			AZURE_OPENAI_DEPLOYMENT: env.AZURE_OPENAI_DEPLOYMENT,
 		})
 		if (!config.mai.baseUrl || !config.mai.apiKey)
 			throw new Error('Azure AI deployment requires LARKY_MAI_BASE_URL and LARKY_API_KEY')
@@ -192,7 +191,7 @@ export function containerApp(
 		env.MAGPIE_LECTURE_REASONING = target.ai.lectureReasoning
 		env.MAGPIE_CHAT_REASONING = target.ai.chatReasoning
 		env.LARKY_MAI_BASE_URL = target.ai.larkyMaiBaseUrl
-		env.LARKY_MAI_DEPLOYMENT = target.ai.maiDeployment
+		if (target.ai.maiDeployment) env.LARKY_MAI_DEPLOYMENT = target.ai.maiDeployment
 	}
 	if (target.authMode === 'entra') {
 		env.MICO_AUTH_TENANT_ID = target.authTenantId as string

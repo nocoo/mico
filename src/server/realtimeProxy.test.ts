@@ -117,7 +117,7 @@ test('realtime factories isolate malformed frames on missing-key and failed-upst
 				createMaiProxy({
 					baseUrl: 'https://larky.example.com/mai',
 					apiKey: configured ? 'lky_test_secret' : '',
-					deployment: 'mai-transcribe-2-streaming',
+					deployment: '',
 					createUpstream: fail,
 				}),
 				MAI_LOCAL_PATH,
@@ -173,8 +173,8 @@ test('MAI forwards frames through Larky gateway and safely closes on long Unicod
 	const config = loadAiConfig({
 		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
 		LARKY_API_KEY: 'lky_test_secret',
-		LARKY_MAI_DEPLOYMENT: 'custom-transcription',
 	})
+	assert.equal(config.mai.deployment, '')
 	const proxy = createMaiProxy({
 		...config.mai,
 		createUpstream(url, options) {
@@ -213,7 +213,7 @@ test('realtime factories reject foreign origins before creating upstreams', asyn
 	const mai = createMaiProxy({
 		baseUrl: 'https://larky.example.com/mai',
 		apiKey: 'lky_test_secret',
-		deployment: 'mai-transcribe-2-streaming',
+		deployment: '',
 		createUpstream() {
 			upstreamCalls++
 			throw new Error('not expected')

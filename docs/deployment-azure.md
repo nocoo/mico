@@ -43,19 +43,19 @@ Requirements: Node.js 24+, either [`apple/container`](https://github.com/apple/c
 
 AI is disabled by default in this adapter. To enable the verified Chat + MAI path, configure these additional values in the private operator environment:
 
-| Variable                   | Value                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| `MICO_AI_ENABLED`          | `true`                                                                                |
-| `MICO_AI_AUTH_MODE`        | `managed-identity` for Chat; Foundry keys are never forwarded                         |
-| `MICO_MOSS_ENABLED`        | `false`; enabling MOSS is rejected by this adapter                                    |
-| `AZURE_CLIENT_ID`          | Client ID of `MICO_AZ_IDENTITY`; deployment verifies it matches the attached identity |
-| `MAGPIE_BASE_URL`          | Full HTTPS Foundry Chat prefix, including `/openai/v1`                                |
-| `MAGPIE_MODEL`             | Chat deployment name                                                                  |
-| `MAGPIE_LECTURE_REASONING` | A model-supported effort (`none` on `gpt-6-sol`; `gpt-6.1-sol` requires `low`)        |
-| `MAGPIE_CHAT_REASONING`    | Interactive Chat reasoning effort; defaults to `low`                                  |
-| `LARKY_MAI_BASE_URL`       | Full HTTPS Larky Gateway MAI route URL (for example `https://larky.example.com/mai`)  |
-| `LARKY_API_KEY`            | Larky Gateway API key (`lky_...`), mounted via Container Apps secret `larky-api-key`  |
-| `LARKY_MAI_DEPLOYMENT`     | Optional MAI streaming deployment name; defaults to `mai-transcribe-2-streaming`      |
+| Variable                   | Value                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `MICO_AI_ENABLED`          | `true`                                                                                         |
+| `MICO_AI_AUTH_MODE`        | `managed-identity` for Chat; Foundry keys are never forwarded                                  |
+| `MICO_MOSS_ENABLED`        | `false`; enabling MOSS is rejected by this adapter                                             |
+| `AZURE_CLIENT_ID`          | Client ID of `MICO_AZ_IDENTITY`; deployment verifies it matches the attached identity          |
+| `MAGPIE_BASE_URL`          | Full HTTPS Foundry Chat prefix, including `/openai/v1`                                         |
+| `MAGPIE_MODEL`             | Chat deployment name                                                                           |
+| `MAGPIE_LECTURE_REASONING` | A model-supported effort (`none` on `gpt-6-sol`; `gpt-6.1-sol` requires `low`)                 |
+| `MAGPIE_CHAT_REASONING`    | Interactive Chat reasoning effort; defaults to `low`                                           |
+| `LARKY_MAI_BASE_URL`       | Full HTTPS Larky Gateway MAI route URL (for example `https://larky.example.com/mai`)           |
+| `LARKY_API_KEY`            | Larky Gateway API key (`lky_...`), mounted via Container Apps secret `larky-api-key`           |
+| `LARKY_MAI_DEPLOYMENT`     | Optional explicit MAI model override; leave empty to use Larky Gateway's Admin-managed mapping |
 
 The adapter validates both endpoints and requires an `https://` Larky MAI gateway URL plus `LARKY_API_KEY` when AI is enabled. All values come from environment configuration; actual identifiers, keys and hosts stay outside Git. `plan` redacts `LARKY_API_KEY`. Check model availability and quota first: MAI Streaming is not interchangeable with non-streaming MAI Transcribe.
 

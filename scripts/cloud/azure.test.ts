@@ -140,6 +140,17 @@ test('Azure managed AI forwards Chat UAMI settings and Larky MAI gateway secret 
 	)
 	assert.equal(customEnv.MAGPIE_LECTURE_REASONING, 'none')
 	assert.equal(customEnv.MAGPIE_CHAT_REASONING, 'high')
+	const gatewayManaged = azureTarget({
+		...configured,
+		LARKY_MAI_DEPLOYMENT: '',
+	})
+	assert.equal(gatewayManaged.ai?.maiDeployment, '')
+	const gatewayManagedEnv = Object.fromEntries(
+		containerApp(gatewayManaged, input)
+			.properties.template.containers[0].env.filter((entry) => entry.value !== undefined)
+			.map(({ name, value }) => [name, value]),
+	)
+	assert.equal(gatewayManagedEnv.LARKY_MAI_DEPLOYMENT, undefined)
 	assert.throws(
 		() => azureTarget({ ...configured, MICO_AI_AUTH_MODE: 'api-key' }),
 		/managed-identity/,

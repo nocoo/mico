@@ -68,7 +68,7 @@ export function createMaiProxy(options: MaiProxyOptions): {
 			client.on('error', () => client.terminate())
 			options.onConnection?.(req, client)
 
-			if (!options.baseUrl || !options.apiKey || !options.deployment) {
+			if (!options.baseUrl || !options.apiKey) {
 				client.send(
 					JSON.stringify({
 						action: 'proxy.error',
