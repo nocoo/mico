@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HTML_CARD_SANDBOX, htmlCardDocument } from './htmlCard.ts'
+import {
+	createHtmlCardNonce,
+	createHtmlCardSizeReceiver,
+	HTML_CARD_BORDER_ALLOWANCE,
+	HTML_CARD_MAX_HEIGHT,
+	HTML_CARD_MAX_MESSAGES_PER_WINDOW,
+	HTML_CARD_MIN_HEIGHT,
+	HTML_CARD_RATE_WINDOW_MS,
+	HTML_CARD_SANDBOX,
+	htmlCardDocument,
+} from './htmlCard.ts'
 
 const bootstrapCss = '.bootstrap-probe { color: blue }'
 const bootstrapJs = 'window.bootstrapProbe = true'
@@ -91,5 +101,177 @@ test('HTML cards embed Bootstrap, scripts and a restrictive CSP', () => {
 	assert.match(
 		bodyOnly,
 		/^<!doctype html><html><head>[\s\S]*<\/head><body><p>Only body<\/p><\/body><\/html>$/,
+	)
+})
+
+test('HTML card embeds per-instance random nonce and strips its script tag before user scripts run', () => {
+	const nonceA = createHtmlCardNonce()
+	const nonceB = createHtmlCardNonce()
+	assert.match(nonceA, /^[0-9a-f]{32}$/)
+	assert.match(nonceB, /^[0-9a-f]{32}$/)
+	assert.notEqual(nonceA, nonceB)
+
+	const docA = htmlCardDocument(
+		'<main class="mico-report">A</main>',
+		bootstrapCss,
+		bootstrapJs,
+		'light',
+		nonceA,
+	)
+	const docB = htmlCardDocument(
+		'<main class="mico-report">B</main>',
+		bootstrapCss,
+		bootstrapJs,
+		'light',
+		nonceB,
+	)
+	assert.ok(docA.includes(`const nonce = ${JSON.stringify(nonceA)}`))
+	assert.ok(!docA.includes(nonceB))
+	assert.ok(docB.includes(`const nonce = ${JSON.stringify(nonceB)}`))
+	assert.ok(docA.includes('document.currentScript?.remove()'))
+	assert.ok(docA.includes(`Math.min(${HTML_CARD_MAX_HEIGHT}`))
+
+	assert.throws(() =>
+		htmlCardDocument('<p>x</p>', bootstrapCss, bootstrapJs, 'light', 'bad<script>'),
+	)
+	assert.throws(() => htmlCardDocument('<p>x</p>', bootstrapCss, bootstrapJs, 'light', 'short'))
+})
+
+test('createHtmlCardSizeReceiver enforces source, origin, nonce, height bounds, and rate limit', () => {
+	const frameWindow = { id: 'card-frame-1' }
+	const otherWindow = { id: 'card-frame-2' }
+	const nonce = createHtmlCardNonce()
+	const otherNonce = createHtmlCardNonce()
+	let now = 10_000
+
+	const receive = createHtmlCardSizeReceiver({
+		nonce,
+		expectedSource: () => frameWindow,
+		now: () => now,
+	})
+
+	// Missing, empty, non-string, or wrong nonce are blocked
+	assert.equal(
+		receive({ source: frameWindow, origin: 'null', data: { type: 'mico-card-size', height: 300 } }),
+		null,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce: '', height: 300 },
+		}),
+		null,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce: 12345, height: 300 },
+		}),
+		null,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce: otherNonce, height: 300 },
+		}),
+		null,
+	)
+
+	// Wrong source or non-sandboxed origin are blocked
+	assert.equal(
+		receive({
+			source: otherWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce, height: 300 },
+		}),
+		null,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'https://mico.hexly.ai',
+			data: { type: 'mico-card-size', nonce, height: 300 },
+		}),
+		null,
+	)
+
+	// Malformed payloads and invalid / out-of-bounds heights are blocked
+	for (const data of [
+		null,
+		'string',
+		['array'],
+		{ type: 'other', nonce, height: 300 },
+		{ type: 'mico-card-size', nonce, height: '300' },
+		{ type: 'mico-card-size', nonce, height: Number.NaN },
+		{ type: 'mico-card-size', nonce, height: Number.POSITIVE_INFINITY },
+		{ type: 'mico-card-size', nonce, height: Number.NEGATIVE_INFINITY },
+		{ type: 'mico-card-size', nonce, height: 0 },
+		{ type: 'mico-card-size', nonce, height: -50 },
+		{ type: 'mico-card-size', nonce, height: HTML_CARD_MAX_HEIGHT + 1 },
+		{ type: 'mico-card-size', nonce, height: 1_000_000 },
+	]) {
+		assert.equal(receive({ source: frameWindow, origin: 'null', data }), null)
+	}
+
+	// Normal valid messages pass with min floor and max cap applied
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce, height: 40 },
+		}),
+		HTML_CARD_MIN_HEIGHT,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce, height: 320.2 },
+		}),
+		321 + HTML_CARD_BORDER_ALLOWANCE,
+	)
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce, height: HTML_CARD_MAX_HEIGHT },
+		}),
+		HTML_CARD_MAX_HEIGHT,
+	)
+
+	// Fill remaining rate-limit window budget, then verify high-frequency flood is blocked
+	for (let i = 3; i < HTML_CARD_MAX_MESSAGES_PER_WINDOW; i++) {
+		assert.equal(
+			receive({
+				source: frameWindow,
+				origin: 'null',
+				data: { type: 'mico-card-size', nonce, height: 200 + i },
+			}),
+			200 + i + HTML_CARD_BORDER_ALLOWANCE,
+		)
+	}
+	for (let burst = 0; burst < 20; burst++) {
+		assert.equal(
+			receive({
+				source: frameWindow,
+				origin: 'null',
+				data: { type: 'mico-card-size', nonce, height: 250 + burst },
+			}),
+			null,
+		)
+	}
+
+	// After the rate-limit window slides, legitimate resize messages work again
+	now += HTML_CARD_RATE_WINDOW_MS
+	assert.equal(
+		receive({
+			source: frameWindow,
+			origin: 'null',
+			data: { type: 'mico-card-size', nonce, height: 500 },
+		}),
+		500 + HTML_CARD_BORDER_ALLOWANCE,
 	)
 })

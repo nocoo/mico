@@ -2,11 +2,14 @@ import bootstrapCss from 'bootstrap/dist/css/bootstrap.min.css?raw'
 import bootstrapJs from 'bootstrap/dist/js/bootstrap.bundle.min.js?raw'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { CanvasShape } from '../../shared/types'
-import { HTML_CARD_SANDBOX, htmlCardDocument } from '../htmlCard'
+import {
+	createHtmlCardNonce,
+	createHtmlCardSizeReceiver,
+	HTML_CARD_SANDBOX,
+	htmlCardDocument,
+} from '../htmlCard'
 import { useTheme } from '../theme'
 import './html-card.css'
-
-const BORDER_ALLOWANCE = 2
 
 export const HtmlCardSurface = memo(function HtmlCardSurface({
 	shape,
@@ -20,42 +23,36 @@ export const HtmlCardSurface = memo(function HtmlCardSurface({
 	const { resolvedTheme } = useTheme()
 	const iframeRef = useRef<HTMLIFrameElement>(null)
 	const [measuredHeight, setMeasuredHeight] = useState<number | null>(null)
-	const hasReportLayout = shape.type === 'html' && Boolean(shape.html?.includes('mico-report'))
-	const document = useMemo(
-		() =>
-			shape.type === 'html' && shape.html
-				? htmlCardDocument(shape.html, bootstrapCss, bootstrapJs, resolvedTheme)
-				: null,
-		[resolvedTheme, shape],
-	)
+	const cardHtml = shape.type === 'html' ? shape.html : undefined
+	const hasReportLayout = Boolean(cardHtml?.includes('mico-report'))
+	const card = useMemo(() => {
+		if (!cardHtml) return null
+		const nonce = createHtmlCardNonce()
+		return {
+			nonce,
+			document: htmlCardDocument(cardHtml, bootstrapCss, bootstrapJs, resolvedTheme, nonce),
+		}
+	}, [cardHtml, resolvedTheme])
 
 	useEffect(() => {
-		if (!document || !hasReportLayout) {
+		if (!card || !hasReportLayout) {
 			setMeasuredHeight(null)
 			onMeasuredHeight?.(null)
 			return
 		}
+		const receiveSize = createHtmlCardSizeReceiver({
+			nonce: card.nonce,
+			expectedSource: () => iframeRef.current?.contentWindow,
+		})
 		const handleMessage = (event: MessageEvent) => {
-			const frameWindow = iframeRef.current?.contentWindow
-			if (!frameWindow || event.source !== frameWindow) return
-			const payload = event.data
-			if (
-				typeof payload !== 'object' ||
-				payload === null ||
-				payload.type !== 'mico-card-size' ||
-				typeof payload.height !== 'number' ||
-				!Number.isFinite(payload.height) ||
-				payload.height <= 0
-			) {
-				return
-			}
-			const next = Math.max(120, Math.ceil(payload.height) + BORDER_ALLOWANCE)
+			const next = receiveSize(event)
+			if (next === null) return
 			setMeasuredHeight((previous) => (previous === next ? previous : next))
 			onMeasuredHeight?.(next)
 		}
 		window.addEventListener('message', handleMessage)
 		return () => window.removeEventListener('message', handleMessage)
-	}, [document, hasReportLayout, onMeasuredHeight])
+	}, [card, hasReportLayout, onMeasuredHeight])
 
 	const effectiveHeight = hasReportLayout && measuredHeight !== null ? measuredHeight : shape.h
 
@@ -80,14 +77,14 @@ export const HtmlCardSurface = memo(function HtmlCardSurface({
 				pointerEvents={active ? 'auto' : 'none'}
 			>
 				<div className="html-card html-card-reference-surface">
-					{document ? (
+					{card ? (
 						<iframe
 							ref={iframeRef}
 							className="html-card-frame"
 							title={shape.title ?? 'HTML card'}
 							sandbox={HTML_CARD_SANDBOX}
 							referrerPolicy="no-referrer"
-							srcDoc={document}
+							srcDoc={card.document}
 						/>
 					) : null}
 				</div>
