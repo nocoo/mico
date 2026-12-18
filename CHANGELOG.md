@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.9.1
+
+- Upgrade Node.js to 26.15.1 (CVE-2026-143945), pin Docker base image digests, and bump base-ci to v2026.27.
+
 ## v0.9.0
 
 - Organize live and post-session meetings into vertical multi-topic swimlanes with per-topic HTML summary cards (`topic-card-<slug>`) on topic transitions, conditional cross-topic `executive-summary` cards when two or more topics exist, a fixed 4-column master grid (`x=80/400`, `1040/1400`, `2040`, `3160` with the global action checklist stacked vertically in Column 4), Mico translucent OKLCH jelly `.mico-*` card styling, and automatic server estimation plus client `ResizeObserver` height fitting.

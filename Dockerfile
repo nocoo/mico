@@ -1,4 +1,4 @@
-FROM node:26.13.0-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS build
 
 ARG NPM_REGISTRY=https://packagefeedproxy.microsoft.io/npm/
 WORKDIR /app
@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile --registry="$NPM_REGISTRY"
 COPY . .
 RUN pnpm build && pnpm prune --prod --ignore-scripts --registry="$NPM_REGISTRY"
 
-FROM node:26.13.0-bookworm-slim AS runtime
+FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS runtime
 
 ENV NODE_ENV=production \
     MICO_HOST=0.0.0.0 \

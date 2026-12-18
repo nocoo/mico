@@ -19,7 +19,7 @@ docker compose logs --tail=100 mico
 docker compose exec mico node src/cli/index.ts canvas list
 ```
 
-The image builds from the frozen lockfile using Node.js `26.13.0` and pnpm `12.18.0`. Package downloads default to the Microsoft npm mirror so builds work on the development machine's restricted network. To use another reachable registry:
+The image builds from the frozen lockfile using Node.js `26.15.1` and pnpm `12.18.0`. Package downloads default to the Microsoft npm mirror so builds work on the development machine's restricted network. To use another reachable registry:
 
 ```sh
 NPM_REGISTRY=https://your-npm-mirror.example/ docker compose build

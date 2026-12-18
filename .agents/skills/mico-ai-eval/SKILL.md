@@ -18,7 +18,7 @@ For agent HTTP/CLI canvas drawing benchmarks and screenshot reviews, use `.agent
 
 ## Quick commands
 
-Run from the repository root (`Node >= 24` / `26.13.0`):
+Run from the repository root (`Node >= 24` / `26.15.1`):
 
 ```sh
 # Run all deterministic offline L1-L5 metrics (JSON output)
