@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.9.2
+
+- Migrate toolchain from pnpm and Biome to Bun 1.5 (`bun.lock`, `bunfig.toml`, native format/lint/typecheck/test), and update Dockerfile, Git hooks, and CI workflows.
+- Bump `nocoo/base-ci` pinned workflow and action references to `v2026.29`.
+
 ## v0.9.1
 
 - Upgrade Node.js to 26.15.1 (CVE-2026-143945), pin Docker base image digests, and bump base-ci to v2026.27.
