@@ -24,7 +24,7 @@ interface PgCluster {
 function resolvePostgresBin(name: string): string | undefined {
 	if (!spawnSync(name, ['--version']).error) return name
 	for (const root of ['/opt/homebrew/opt', '/usr/lib/postgresql']) {
-		let entries: string[] = []
+		let entries: string[]
 		try {
 			entries = readdirSync(root)
 		} catch {

@@ -1,0 +1,55 @@
+[fmt]
+useTabs = true
+printWidth = 100
+singleQuote = true
+semi = false
+ignorePatterns = [
+  "**/*.md",
+  "**/*.toml",
+  "**/*.yml",
+  "**/*.yaml",
+  "bun.lock",
+  ".github/workflows/**",
+  "evals/**/runs/**",
+  "artwork/logo-family/**",
+  "docs/prototypes/**",
+  "docs/architecture/**",
+]
+
+[lint]
+maxWarnings = 0
+
+[lint.rules]
+"bun:test/no-focused-tests" = "error"
+"bun:test/no-disabled-tests" = "error"
+
+[test]
+coverageSkipTestFiles = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "./coverage"
+coveragePathIgnorePatterns = [
+  "**/node_modules/**",
+  "**/*.d.ts",
+  "**/*.test.ts",
+  "**/*.tsx",
+  "**/use*.ts",
+  "scripts/**",
+  "vite.config.ts",
+  "src/cli/**",
+  "src/cloudflare/boardDo.ts",
+  "src/cloudflare/worker.ts",
+  "src/server/index.ts",
+  "src/server/ai.ts",
+  "src/server/aiMock.ts",
+  "src/server/auth.ts",
+  "src/server/imageGeneration.ts",
+  "src/server/maiProxy.ts",
+  "src/server/mossApi.ts",
+  "src/server/mossProxy.ts",
+  "src/server/whiteboards.ts",
+  "src/web/frame/**/index.ts",
+  "src/web/frame/contracts.ts",
+  "src/shared/types.ts",
+  "src/web/i18n/en.ts",
+  "src/web/i18n/zh.ts",
+]

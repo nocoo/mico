@@ -28,7 +28,7 @@
 	inset: 1px;
 	border-radius: 19px;
 	background: linear-gradient(180deg, var(--ui-gloss), transparent 42%);
-	content: "";
+	content: '';
 	pointer-events: none;
 }
 

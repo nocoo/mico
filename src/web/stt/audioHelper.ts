@@ -235,7 +235,9 @@ export async function openAudioHelperStream(
 					) {
 						socket.close(1000, 'stopped')
 					}
-				} catch {}
+				} catch {
+					// Ignore close errors while stopping
+				}
 				resolve()
 			}
 			resolveStop = finish
@@ -306,7 +308,9 @@ export async function openAudioHelperStream(
 				}
 				try {
 					socket.close(1000, 'stopped')
-				} catch {}
+				} catch {
+					// Ignore close errors after stop signal
+				}
 				return
 			}
 
@@ -320,7 +324,9 @@ export async function openAudioHelperStream(
 					settleStart(err)
 					try {
 						socket.close()
-					} catch {}
+					} catch {
+						// Ignore close errors after startup failure
+					}
 					return
 				}
 				closed = true
@@ -328,7 +334,9 @@ export async function openAudioHelperStream(
 				else notifyEnded(err)
 				try {
 					socket.close()
-				} catch {}
+				} catch {
+					// Ignore close errors after runtime failure
+				}
 			}
 		})
 

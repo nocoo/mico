@@ -142,7 +142,9 @@ function stopMediaTracks(tracks: readonly MediaStreamTrack[]): void {
 	for (const track of tracks) {
 		try {
 			track.stop()
-		} catch {}
+		} catch {
+			// Ignore track stop errors during cleanup
+		}
 	}
 }
 
@@ -236,7 +238,9 @@ export async function openMicrophone(
 		for (const track of tracks) {
 			try {
 				track.stop()
-			} catch {}
+			} catch {
+				// Ignore track stop errors during teardown
+			}
 		}
 	}
 
@@ -255,7 +259,9 @@ export async function openMicrophone(
 			mixer?.disconnect()
 			worklet?.disconnect()
 			gain?.disconnect()
-		} catch {}
+		} catch {
+			// Ignore node disconnect errors during teardown
+		}
 		source = null
 		meetingSource = null
 		mixer = null
@@ -268,7 +274,9 @@ export async function openMicrophone(
 			try {
 				const closeResult = closing.close()
 				void Promise.resolve(closeResult).catch(() => {})
-			} catch {}
+			} catch {
+				// Ignore AudioContext close errors during teardown
+			}
 		}
 	}
 

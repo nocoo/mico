@@ -2,8 +2,15 @@
 	width: 100%;
 	height: 100%;
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	box-sizing: border-box;
 	pointer-events: none;
 }
@@ -42,8 +49,15 @@
 	color: var(--j-ink);
 	caret-color: var(--j-ink);
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	line-height: 1.35;
 	text-align: center;
 	box-shadow: none;
@@ -81,7 +95,7 @@
 	text-align: center;
 }
 
-.jelly-shape.el-shape[data-shape="ellipse"] {
+.jelly-shape.el-shape[data-shape='ellipse'] {
 	border-radius: 50%;
 }
 

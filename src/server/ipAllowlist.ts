@@ -2,8 +2,7 @@ import type { IncomingMessage } from 'node:http'
 import { isIP } from 'node:net'
 
 export type CidrRange =
-	| { family: 4; network: number; mask: number }
-	| { family: 6; network: bigint; mask: bigint }
+	{ family: 4; network: number; mask: number } | { family: 6; network: bigint; mask: bigint }
 
 function parseIpv4(ip: string): number {
 	const parts = ip.split('.')

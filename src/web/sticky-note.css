@@ -7,8 +7,15 @@
 	flex-direction: column;
 	padding: 21px 15px 10px;
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	font-size: 13px;
 	line-height: 1.6;
 	box-sizing: border-box;
@@ -62,8 +69,15 @@
 	color: var(--j-ink);
 	caret-color: var(--j-ink);
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	font-size: 13px;
 	font-weight: 400;
 	line-height: 1.6;

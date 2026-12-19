@@ -205,7 +205,7 @@ export function applyLarkyMaiFallback(
 		larky = parseEnv(readFileSync(larkyPath, 'utf8'))
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return merged
-		throw new Error('Could not read Larky environment file')
+		throw new Error('Could not read Larky environment file', { cause: error })
 	}
 	const result: NodeJS.ProcessEnv = { ...merged }
 	for (const key of LARKY_ENV_KEYS) {
@@ -228,7 +228,7 @@ export function loadRuntimeEnv(
 		local = parseEnv(readFileSync(path, 'utf8'))
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-			throw new Error('Could not read local environment file')
+			throw new Error('Could not read local environment file', { cause: error })
 		}
 	}
 	const merged = { ...local, ...env }

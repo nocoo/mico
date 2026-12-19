@@ -159,8 +159,8 @@ export class MossLiveSession {
 		this.toolAbort = new AbortController()
 		this.emit({ type: 'status', phase: 'connecting' })
 
-		let outputContext: AudioContext | null = null
-		let resumeOutput: Promise<void> = Promise.resolve()
+		let outputContext: AudioContext
+		let resumeOutput: Promise<void>
 		const AudioContextConstructor = (
 			globalThis as typeof globalThis & {
 				AudioContext?: typeof AudioContext
@@ -290,7 +290,11 @@ export class MossLiveSession {
 			if (!this.isActive(generation)) throw new DOMException('Session stopped', 'AbortError')
 			return session as MossLiveSessionResponse
 		} catch (error) {
-			if (timedOut) throw new Error('Connection timed out; please check the network and try again.')
+			if (timedOut) {
+				throw new Error('Connection timed out; please check the network and try again.', {
+					cause: error,
+				})
+			}
 			throw error
 		} finally {
 			clearTimeout(timer)
@@ -410,8 +414,8 @@ export class MossLiveSession {
 							typeof tool === 'string'
 								? tool
 								: typeof tool === 'object' &&
-										tool &&
-										typeof (tool as Record<string, unknown>).name === 'string'
+									  tool &&
+									  typeof (tool as Record<string, unknown>).name === 'string'
 									? String((tool as Record<string, unknown>).name)
 									: '',
 						)

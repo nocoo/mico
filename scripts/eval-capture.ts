@@ -65,7 +65,7 @@ export function acquireCaptureLock(runDirectory: string): CaptureLock {
 		fd = openSync(lockPath, 'wx', 0o600)
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-			throw new Error('Eval capture is already in progress')
+			throw new Error('Eval capture is already in progress', { cause: error })
 		}
 		throw error
 	}
@@ -199,7 +199,9 @@ export async function captureFailure(
 				timeout: 10000,
 			})
 			if (boardResponse.ok()) board = (await boardResponse.json()) as Board
-		} catch {}
+		} catch {
+			// Best-effort snapshot during failure reporting
+		}
 	}
 	if (board) writeExclusiveJsonIfMissing(resolve(runDirectory, 'board.json'), board)
 	if (page) {

@@ -1746,7 +1746,7 @@ test('active canvas and its content persist across reopen', async () => {
 	const dbPath = join(directory, 'board.sqlite')
 	const board = new BoardStore(dbPath)
 	const store = board.forTenant(LOCAL_TENANT)
-	let canvasId = ''
+	let canvasId: string
 	try {
 		await store.apply({
 			operations: [

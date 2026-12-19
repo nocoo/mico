@@ -29,6 +29,6 @@ test('request targets reject alternate authorities, separators and traversal bef
 		'/api/%00state',
 		'/api/%invalid',
 	]) {
-		assert.throws(() => parseRequestTarget(path), String(path))
+		assert.throws(() => parseRequestTarget(path), Error, path === '' ? '<empty>' : String(path))
 	}
 })

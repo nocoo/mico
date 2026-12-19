@@ -104,7 +104,7 @@ export class AuthManager {
 				typeof verified.payload.name === 'string' && verified.payload.name.trim()
 					? verified.payload.name.trim()
 					: typeof verified.payload.preferred_username === 'string' &&
-							verified.payload.preferred_username.trim()
+						  verified.payload.preferred_username.trim()
 						? verified.payload.preferred_username.trim()
 						: verified.payload.oid
 			return { name, identity: `${verified.payload.tid}:${verified.payload.oid}`, expiresAt }

@@ -219,6 +219,7 @@ export default function App({
 	}, [canUseAi, aiPrompt])
 	const [viewport, setViewport] = useState({ x: 0, y: 0, zoom: 1 })
 	const presence = usePresence(activeDemoSession, svgRef, viewport, setViewport)
+	const { detach: detachPresence, publishLiveTranscript, publishSelection } = presence
 
 	useEffect(() => {
 		const initialMode = initialLocalMode(authMode, aiSettingsVisible)
@@ -571,9 +572,9 @@ export default function App({
 			authMode !== 'demo' ||
 			Boolean(
 				participantId &&
-					(isDemoPresenter ||
-						canvasEditorIds.includes(participantId) ||
-						board.objectOwners?.[id] === participantId),
+				(isDemoPresenter ||
+					canvasEditorIds.includes(participantId) ||
+					board.objectOwners?.[id] === participantId),
 			),
 		[authMode, participantId, isDemoPresenter, canvasEditorIds, board.objectOwners],
 	)
@@ -611,6 +612,7 @@ export default function App({
 		openAssistant: () => setAiPanelOpen(true),
 	})
 	const connection = useConnectionGesture(board, viewport.zoom, postOperations)
+	const { cancel: cancelConnection } = connection
 	const clearConnectionHover = useCallback(() => setConnectionHover(null), [])
 	const canHoverConnection =
 		tool === 'connector' && !spacePressed && !isPanning && !connection.draft
@@ -656,12 +658,12 @@ export default function App({
 			const ry = cy - (rect?.top ?? 0)
 			const zoom = Math.min(3, Math.max(0.05, nextZoom))
 			if (zoom === viewport.zoom) return
-			presence.detach()
+			detachPresence()
 			const worldX = (rx - viewport.x) / viewport.zoom
 			const worldY = (ry - viewport.y) / viewport.zoom
 			setViewport({ x: rx - worldX * zoom, y: ry - worldY * zoom, zoom })
 		},
-		[viewport, presence.detach],
+		[viewport, detachPresence],
 	)
 
 	const fitBoard = useCallback(() => {
@@ -796,14 +798,14 @@ export default function App({
 		setBrushPoints(null)
 		setMarquee(null)
 		clearConnectionHover()
-		connection.cancel()
+		cancelConnection()
 		if (interaction?.previewToken && interaction.group) {
 			for (const shape of interaction.group) clearDragPreview(shape.id, interaction.previewToken)
 		}
 		if (interaction && svgRef.current?.hasPointerCapture(interaction.pointerId)) {
 			svgRef.current.releasePointerCapture(interaction.pointerId)
 		}
-	}, [clearDragPreview, clearConnectionHover, connection.cancel])
+	}, [clearDragPreview, clearConnectionHover, cancelConnection])
 
 	useEffect(() => {
 		const interaction = interactionRef.current
@@ -846,19 +848,19 @@ export default function App({
 
 	useEffect(() => {
 		if (!presenceActive || !isDemoPresenter) return
-		presence.publishLiveTranscript(liveTopbar?.transcript ?? '', Boolean(liveTopbar?.running))
+		publishLiveTranscript(liveTopbar?.transcript ?? '', Boolean(liveTopbar?.running))
 	}, [
 		presenceActive,
 		isDemoPresenter,
 		liveTopbar?.transcript,
 		liveTopbar?.running,
-		presence.publishLiveTranscript,
+		publishLiveTranscript,
 	])
 
 	useEffect(() => {
 		if (!presenceActive) return
-		presence.publishSelection(selectedIds)
-	}, [presenceActive, selectedIds, presence.publishSelection])
+		publishSelection(selectedIds)
+	}, [presenceActive, selectedIds, publishSelection])
 
 	const closeAiPanel = useCallback(() => setAiPanelOpen(false), [])
 	const clearSelection = useCallback(() => setSelectedIds([]), [])
@@ -1520,8 +1522,8 @@ export default function App({
 			backgroundImageAssetId: background?.type === 'image' ? background.imageId : undefined,
 			hiddenForConnectionDraft: Boolean(
 				shape.type === 'connector' &&
-					connection.draft?.original?.id === shape.id &&
-					connection.preview,
+				connection.draft?.original?.id === shape.id &&
+				connection.preview,
 			),
 			zoom: selected ? viewport.zoom : 1,
 			editing: editing?.id === shape.id,
@@ -1904,8 +1906,7 @@ export default function App({
 				{editing &&
 					(() => {
 						const target = visibleShapes.find((shape) => shape.id === editing.id) as
-							| CanvasShape
-							| undefined
+							CanvasShape | undefined
 						if (!target) return null
 						const header = target.type === 'frame' || target.type === 'html'
 						const jellyShape = target.type === 'rectangle' || target.type === 'ellipse'

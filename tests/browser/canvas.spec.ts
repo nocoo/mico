@@ -130,8 +130,7 @@ test('sticky note text edits inline and in the properties panel', async ({ page,
 		.poll(async () => (await board(request)).shapes.some((shape) => shape.type === 'note'))
 		.toBe(true)
 	const note = (await board(request)).shapes.find((shape) => shape.type === 'note') as
-		| CanvasShape
-		| undefined
+		CanvasShape | undefined
 	if (note?.type !== 'note') throw new Error('Expected a note')
 	expect(note).toMatchObject({ color: CANDY_TINTS.pink, text: 'Note' })
 	await expect(page.locator(`[data-shape-id="${note.id}"]`).first()).toBeVisible()

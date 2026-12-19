@@ -314,7 +314,7 @@ export function useAssistantSession({ state, actions }: AssistantSessionProps) {
 			if (!(target instanceof Node)) return
 			pointerInside.current = Boolean(
 				panelRef.current?.contains(target) ||
-					(target instanceof Element && target.closest('[data-ai-toggle="true"]')),
+				(target instanceof Element && target.closest('[data-ai-toggle="true"]')),
 			)
 		}
 		const onKeyDown = (event: globalThis.KeyboardEvent) => {

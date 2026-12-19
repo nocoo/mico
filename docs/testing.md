@@ -37,33 +37,33 @@ pnpm build
 
 | Slot            | Command                                 | Scope                                                       |
 | --------------- | --------------------------------------- | ----------------------------------------------------------- |
-| S1 Types        | `pnpm typecheck`                        | every file in `tsconfig.json`                               |
-| S2 Lint         | `pnpm lint`                             | `biome check --error-on-warnings`, zero diagnostics allowed |
+| S1 Types        | `bun run typecheck`                     | every file in `tsconfig.json` (`bun check --no-script`)     |
+| S2 Lint         | `bun run format && bun run lint`        | `bun fmt --check` + `bun lint --max-warnings=0`             |
 | S3 Workflow     | actionlint 1.7.12 + immutable pin check | `.github/workflows`                                         |
 | G1 Secrets      | gitleaks 8.30.1 over the checkout       | tracked files                                               |
-| G2 Dependencies | OSV Scanner over `pnpm-lock.yaml`       | single lockfile                                             |
-| B1 Build        | `pnpm build`                            | Vite production bundle                                      |
-| L1 Unit         | `pnpm test:unit`                        | discovered non-integration tests                            |
-| L3 Integration  | `pnpm test:integration`                 | real daemon and CLI                                         |
-| L4 E2E          | `pnpm test:e2e`                         | 8 core user-journey specs on Desktop Chromium               |
+| G2 Dependencies | OSV Scanner over `bun.lock`             | single lockfile                                             |
+| B1 Build        | `bun run build`                         | Vite production bundle + Cloudflare Worker dry-run          |
+| L1 Unit         | `bun run test:unit`                     | discovered non-integration tests (`lcov_gate.ts`)           |
+| L3 Integration  | `bun run test:integration`              | real daemon and CLI                                         |
+| L4 E2E          | `bun run test:e2e`                      | 8 core user-journey specs on Desktop Chromium               |
 | P1 Package      | `docker build` + container smoke        | production Dockerfile image, non-root runtime, API & CLI    |
 | L2 Runtime      | —                                       | `na`: plain Node runtime                                    |
 | Z1 Gate         | base-ci aggregate                       | every `impl` slot must succeed on one SHA                   |
 
-No Git hooks run in CI; `pnpm hooks:install` sets them up locally (see below). Known gaps: `docs/prototypes/` is excluded from Biome because those files are frozen visual references, and L1 coverage (`90% lines / 85% branches / 90% functions`) scopes to non-view core logic, store, and client modules (excluding `.tsx` UI components, `use*` hooks, static locale catalogs, and L3 daemon/CLI routes).
+No Git hooks run in CI; `bun run hooks:install` sets them up locally (see below). Known gaps: `docs/prototypes/` is excluded from `bun fmt` because those files are frozen visual references, and L1 coverage (`90% lines / 90% functions`; branch coverage is `N/A` in Bun 1.5 LCOV) scopes to non-view core logic, store, and client modules (excluding `.tsx` UI components, `use*` hooks, static locale catalogs, and L3 daemon/CLI routes).
 
 ## Local gates
 
-`pnpm hooks:install` points Git at `.githooks/` (`core.hooksPath`); run it once per clone. Both hooks are check-only and never rewrite the index or the working tree.
+`bun run hooks:install` points Git at `.githooks/` (`core.hooksPath`); run it once per clone. Both hooks are check-only and never rewrite the index or the working tree.
 
 - `pre-commit` runs S2, S1 and L1 inside a snapshot of the index (`git checkout-index` into a temporary directory with `node_modules` symlinked), then G1 with `gitleaks git --staged`. An unstaged fix cannot hide a staged defect.
-- `pre-push` walks the refs on stdin, creates a detached worktree for each pushed OID, and runs B1 build, L3 integration and G2 `osv-scanner` against that OID's lockfile. It verifies that the installed lockfile matches the pushed OID, then invokes the installed build binaries directly so pnpm cannot relink the shared `node_modules` from the temporary worktree. Deletions are skipped.
+- `pre-push` walks the refs on stdin, creates a detached worktree for each pushed OID, and runs B1 build, L3 integration and G2 `osv-scanner` against that OID's lockfile. It verifies that the working-tree `bun.lock` matches the pushed OID, then invokes the installed `vite` binary directly so the shared `node_modules` is never modified from the temporary worktree. Deletions are skipped.
 
-L4 runs in CI via `pnpm test:e2e`. Missing build binaries, `gitleaks` or `osv-scanner` fail the gate; never bypass it with `--no-verify`.
+L4 runs in CI via `bun run test:e2e`. Missing build binaries, `gitleaks` or `osv-scanner` fail the gate; never bypass it with `--no-verify`.
 
 ## Isolation
 
-- Install with `pnpm install --frozen-lockfile`. A plain install through a local mirror rewrites `pnpm-lock.yaml` with mirror tarball URLs, and `pnpm` 11's supply-chain check then rejects the lockfile in CI.
+- Install with `bun install --frozen-lockfile`. Never set a global registry or commit mirror URLs in `bun.lock` (`rg -c '", "https://' bun.lock` must be `0`).
 
 - Never point an automated test at the daily board (`.mico/board.sqlite`) or the daily ports.
 - Store/API/CLI/example tests use `mkdtempSync` databases and port `0`.

@@ -19,9 +19,10 @@ test('deploy entrypoint cannot fill missing cloud settings from a local .env', (
 			'MAGPIE_BASE_URL=https://file.example/v1\nMAGPIE_MODEL=file-model\nMAGPIE_API_KEY=file-secret\n',
 		)
 		const dbPath = join(directory, 'board.sqlite')
+		const noEnvArgs = process.versions.bun ? ['--no-env-file'] : []
 		const result = spawnSync(
 			process.execPath,
-			[fileURLToPath(new URL('./index.ts', import.meta.url))],
+			[...noEnvArgs, fileURLToPath(new URL('./index.ts', import.meta.url))],
 			{
 				cwd: directory,
 				env: { HOME: directory, MICO_RUNTIME: 'deploy', MICO_DB_PATH: dbPath },
@@ -44,8 +45,9 @@ test('Vite disables implicit env files in deploy mode and rejects file-driven ru
 	const source = `import { resolveConfig } from ${JSON.stringify(import.meta.resolve('vite'))};
 const config = await resolveConfig({ configFile: ${JSON.stringify(configFile)}, configLoader: 'native', root: process.cwd(), logLevel: 'silent' }, 'serve');
 console.log(JSON.stringify({ envDir: config.envDir, marker: config.env.VITE_LOCAL_MARKER }));`
+	const noEnvArgs = process.versions.bun ? ['--no-env-file'] : []
 	const run = (env: NodeJS.ProcessEnv) =>
-		spawnSync(process.execPath, ['--input-type=module', '-e', source], {
+		spawnSync(process.execPath, [...noEnvArgs, '--input-type=module', '-e', source], {
 			cwd: directory,
 			env: { HOME: directory, ...env },
 			encoding: 'utf8',

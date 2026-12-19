@@ -73,47 +73,41 @@ const operations: Operation[] = [
 			text: 'Distributed commerce platform · event-driven architecture',
 		},
 	},
-	...lanes.map(
-		(text, column): Operation => ({
-			type: 'create',
-			shape: {
-				id: `commerce-lane-${column}`,
-				type: 'text',
-				x: 1700 + column * 270,
-				y: 156,
-				w: 210,
-				h: 40,
-				color: colors[column],
-				text,
-			},
-		}),
-	),
-	...nodes.map(
-		([id, text, column, row]): Operation => ({
-			type: 'create',
-			shape: {
-				id: `commerce-${id}`,
-				type: column === 4 ? 'ellipse' : 'rectangle',
-				x: 1700 + column * 270,
-				y: 240 + row * 180,
-				w: 210,
-				h: 80,
-				color: colors[column],
-				text,
-			},
-		}),
-	),
-	...edges.map(
-		([from, to], index): Operation => ({
-			type: 'create',
-			shape: {
-				id: `commerce-edge-${index}`,
-				type: 'connector',
-				from: `commerce-${from}`,
-				to: `commerce-${to}`,
-				color: '#64748b',
-			},
-		}),
-	),
+	...lanes.map((text, column): Operation => ({
+		type: 'create',
+		shape: {
+			id: `commerce-lane-${column}`,
+			type: 'text',
+			x: 1700 + column * 270,
+			y: 156,
+			w: 210,
+			h: 40,
+			color: colors[column],
+			text,
+		},
+	})),
+	...nodes.map(([id, text, column, row]): Operation => ({
+		type: 'create',
+		shape: {
+			id: `commerce-${id}`,
+			type: column === 4 ? 'ellipse' : 'rectangle',
+			x: 1700 + column * 270,
+			y: 240 + row * 180,
+			w: 210,
+			h: 80,
+			color: colors[column],
+			text,
+		},
+	})),
+	...edges.map(([from, to], index): Operation => ({
+		type: 'create',
+		shape: {
+			id: `commerce-edge-${index}`,
+			type: 'connector',
+			from: `commerce-${from}`,
+			to: `commerce-${to}`,
+			color: '#64748b',
+		},
+	})),
 ]
 console.log(JSON.stringify(operations))

@@ -519,10 +519,10 @@ async function measureL1Tools(): Promise<L1ToolMetrics> {
 		const createdEntry = textReply.created?.[0]
 		const geometryReceiptPresent = Boolean(
 			createdEntry &&
-				typeof createdEntry.x === 'number' &&
-				typeof createdEntry.y === 'number' &&
-				typeof createdEntry.w === 'number' &&
-				typeof createdEntry.h === 'number',
+			typeof createdEntry.x === 'number' &&
+			typeof createdEntry.y === 'number' &&
+			typeof createdEntry.w === 'number' &&
+			typeof createdEntry.h === 'number',
 		)
 
 		let activeChatTools: unknown[] = []
@@ -898,8 +898,7 @@ function measureL4SttAndQueue(): L4SttAndQueueMetrics {
 	const text = readFileSync('evals/cases/c14-quarterly-product-review.zh.txt', 'utf8')
 	const sentences = splitSentences(text, 'zh')
 	const isLowSignal = (protocolMod as Record<string, unknown>).isLowSignalSegment as
-		| ((value: string) => boolean)
-		| undefined
+		((value: string) => boolean) | undefined
 	const shouldAutoSummary = (protocolMod as Record<string, unknown>).shouldAutoRequestSummary as
 		| ((state: {
 				sessionEnded: boolean

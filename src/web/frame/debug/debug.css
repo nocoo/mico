@@ -24,7 +24,7 @@
 	color: var(--ui-ink);
 }
 
-.frame-identity.debug-trigger[aria-expanded="true"] {
+.frame-identity.debug-trigger[aria-expanded='true'] {
 	background: linear-gradient(160deg, var(--ui-glass-strong), var(--ui-accent-soft));
 	color: var(--ui-accent-ink);
 	box-shadow:
@@ -271,7 +271,7 @@
 }
 
 @media (max-width: 760px) {
-	.frame-identity .identity-panel[data-debug-available="true"] .brand strong {
+	.frame-identity .identity-panel[data-debug-available='true'] .brand strong {
 		display: none;
 	}
 }

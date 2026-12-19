@@ -46,7 +46,7 @@
 	color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
 	color-scheme: dark;
 }
 
@@ -73,8 +73,15 @@
 .live-topbar-frame,
 .live-topbar-popover {
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	font-size: 13px;
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;

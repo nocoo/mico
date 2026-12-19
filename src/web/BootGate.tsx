@@ -18,13 +18,7 @@ import {
 import { useUserAvatar } from './useUserAvatar'
 
 type GatePreviewMode =
-	| 'loading'
-	| 'error'
-	| 'login'
-	| 'callback'
-	| 'callback-error'
-	| 'logout'
-	| 'logout-error'
+	'loading' | 'error' | 'login' | 'callback' | 'callback-error' | 'logout' | 'logout-error'
 
 function gatePreviewFromSearch(search: string): GatePreviewMode | null {
 	const value = getQueryParam(search, 'gate')?.trim().toLowerCase()

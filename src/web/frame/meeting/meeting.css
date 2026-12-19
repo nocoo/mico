@@ -26,7 +26,7 @@
 	height: 50%;
 	border-radius: inherit;
 	background: linear-gradient(180deg, var(--ui-gloss), transparent);
-	content: "";
+	content: '';
 	pointer-events: none;
 }
 
@@ -51,7 +51,7 @@
 		box-shadow 180ms ease;
 }
 
-.meeting-clock[data-live="true"] .meeting-clock-dot {
+.meeting-clock[data-live='true'] .meeting-clock-dot {
 	background: var(--success, #4fae3f);
 	box-shadow: 0 0 0 3px color-mix(in oklch, var(--success, #4fae3f) 24%, transparent);
 }
@@ -105,25 +105,25 @@
 	text-shadow: none;
 	font-size: 10.5px;
 }
-.meeting-avatar[data-color="sky"] {
+.meeting-avatar[data-color='sky'] {
 	--avatar-h: 236;
 	--avatar-c: 0.085;
 }
-.meeting-avatar[data-color="peach"] {
+.meeting-avatar[data-color='peach'] {
 	--avatar-h: 55;
 	--avatar-c: 0.105;
 }
-.meeting-avatar[data-color="mint"] {
+.meeting-avatar[data-color='mint'] {
 	--avatar-h: 166;
 	--avatar-c: 0.095;
 }
-.meeting-avatar[data-color="lemon"] {
+.meeting-avatar[data-color='lemon'] {
 	--avatar-h: 98;
 	--avatar-c: 0.12;
 }
 
-.meeting-avatar[data-presenter="true"],
-.meeting-avatar[data-editor="true"] {
+.meeting-avatar[data-presenter='true'],
+.meeting-avatar[data-editor='true'] {
 	position: relative;
 	z-index: 1;
 	margin-inline: 1px 7px;

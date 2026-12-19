@@ -92,14 +92,12 @@ test('compaction slims bulky historical tool payloads while keeping model messag
 	const earlyAssistant = compacted[1]
 	assert.equal(earlyAssistant?.role, 'assistant')
 	const boardPart = earlyAssistant.parts.find((part) => part.type === 'tool-get_board') as
-		| { output?: Record<string, unknown> }
-		| undefined
+		{ output?: Record<string, unknown> } | undefined
 	assert.equal(boardPart?.output?.compacted, true)
 	assert.equal('shapes' in (boardPart?.output ?? {}), false)
 
 	const cardPart = earlyAssistant.parts.find((part) => part.type === 'tool-add_html_cards') as
-		| { input?: { cards?: Array<{ html?: string }> } }
-		| undefined
+		{ input?: { cards?: Array<{ html?: string }> } } | undefined
 	const html = cardPart?.input?.cards?.[0]?.html ?? ''
 	assert.ok(html.length > 0 && html.length < 120)
 

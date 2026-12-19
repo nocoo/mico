@@ -71,7 +71,7 @@
 	mix-blend-mode: multiply;
 }
 
-:root[data-theme="dark"] .canvas-grain {
+:root[data-theme='dark'] .canvas-grain {
 	mix-blend-mode: screen;
 	opacity: 0.028;
 }

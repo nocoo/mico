@@ -62,7 +62,7 @@ export function validateEvalDbPath(value: string | undefined, allowExisting = fa
 		parentStat = lstatSync(parent)
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-			throw new Error(`Eval database directory does not exist: ${parent}`)
+			throw new Error(`Eval database directory does not exist: ${parent}`, { cause: error })
 		}
 		throw error
 	}

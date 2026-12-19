@@ -211,7 +211,7 @@ interface SummaryCase {
 	error?: string
 }
 
-let summaryCases: SummaryCase[] | null = null
+let summaryCases: SummaryCase[] | null
 try {
 	const summary = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')) as {
 		cases?: SummaryCase[]

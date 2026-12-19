@@ -13,8 +13,15 @@
 	gap: 9px;
 	color: var(--ui-ink-2);
 	font-family:
-		"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC",
-		"Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+		'Segoe UI Variable Text',
+		'Segoe UI',
+		system-ui,
+		-apple-system,
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
+		sans-serif;
 	font-size: 16px;
 	font-weight: 700;
 	white-space: nowrap;
@@ -31,7 +38,7 @@
 	box-shadow:
 		inset 0 1px 0 oklch(1 0 0 / 0.6),
 		0 4px 8px -3px var(--ui-accent);
-	content: "";
+	content: '';
 }
 
 .canvas-frame-label-text {

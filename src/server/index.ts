@@ -989,7 +989,7 @@ export function createDaemon(
 
 	server.on('upgrade', (req, socket, head) => {
 		let pathname: string
-		let sharedVoice = false
+		let sharedVoice: boolean
 		try {
 			pathname = parseRequestTarget(req.url).pathname
 			sharedVoice =

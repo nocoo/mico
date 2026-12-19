@@ -3,6 +3,7 @@
 	"version": "0.9.1",
 	"private": true,
 	"type": "module",
+	"packageManager": "bun@1.5.0",
 	"engines": {
 		"node": ">=24"
 	},
@@ -14,18 +15,21 @@
 		"eval:live-case": "node scripts/run-live-case.ts",
 		"eval:ai": "node scripts/ai-pipeline-eval.ts",
 		"mico": "node src/cli/index.ts",
-		"build": "tsc --noEmit && vite build",
+		"build": "bun check --no-script && vite build",
 		"cf:typegen": "cf workers types",
 		"cf:dev": "cf dev",
 		"cf:build": "cf build",
 		"cf:deploy": "cf deploy --prebuilt",
 		"cf:deploy:check": "cf deploy --prebuilt --dry-run",
-		"check": "pnpm run lint && pnpm run typecheck",
-		"typecheck": "tsc --noEmit",
-		"lint": "biome check --error-on-warnings .",
-		"test": "node scripts/run-tests.ts all",
-		"test:unit": "node scripts/run-tests.ts unit",
-		"test:integration": "node scripts/run-tests.ts integration",
+		"check": "bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun check --no-script",
+		"typecheck": "bun check --no-script",
+		"lint": "bun lint --no-script --max-warnings=0",
+		"lint:fix": "bun lint --no-script --fix",
+		"format": "bun fmt --check --no-script",
+		"format:write": "bun fmt --no-script",
+		"test": "bun scripts/run-tests.ts all",
+		"test:unit": "bun scripts/run-tests.ts unit",
+		"test:integration": "bun scripts/run-tests.ts integration",
 		"test:e2e": "playwright test",
 		"macos:dev": "cd apps/macos && go tool mygo dev",
 		"macos:build": "cd apps/macos && go tool mygo build",
@@ -52,7 +56,6 @@
 	},
 	"devDependencies": {
 		"@ai-sdk/provider": "4.0.40",
-		"@biomejs/biome": "^2.6.10",
 		"@cloudflare/vite-plugin": "2.0.3",
 		"@playwright/test": "1.66.0",
 		"@types/node": "^26.6.12",
@@ -63,7 +66,9 @@
 		"@types/ws": "^8.18.2",
 		"@vitejs/plugin-react": "^6.3.1",
 		"cf": "1.1.0",
-		"typescript": "^7.0.2",
 		"vite": "^8.4.2"
+	},
+	"overrides": {
+		"@ai-sdk/provider": "4.0.40"
 	}
 }

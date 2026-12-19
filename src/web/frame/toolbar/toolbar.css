@@ -2,8 +2,7 @@
 	position: fixed;
 	z-index: 20;
 	inset-inline-start: calc(
-		(100% - var(--frame-panel-reserved, 0px) + var(--frame-minimap-reserved, 0px)) /
-		2
+		(100% - var(--frame-panel-reserved, 0px) + var(--frame-minimap-reserved, 0px)) / 2
 	);
 	inset-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
 	translate: -50% 0;
@@ -38,7 +37,7 @@
 	inset: 1px;
 	border-radius: 23px;
 	background: linear-gradient(180deg, var(--ui-gloss), transparent 40%);
-	content: "";
+	content: '';
 	pointer-events: none;
 }
 
@@ -167,8 +166,8 @@
 	display: contents;
 }
 
-.toolbar-module .drawing-tools .icon-button[aria-pressed="true"],
-.toolbar-module .drawing-tools .icon-button[aria-pressed="true"]:hover {
+.toolbar-module .drawing-tools .icon-button[aria-pressed='true'],
+.toolbar-module .drawing-tools .icon-button[aria-pressed='true']:hover {
 	color: var(--ui-accent-ink);
 	background: linear-gradient(
 		160deg,
@@ -263,7 +262,7 @@
 	outline-offset: 2px;
 }
 
-.toolbar-module .segmented-control button[aria-pressed="true"] {
+.toolbar-module .segmented-control button[aria-pressed='true'] {
 	color: var(--ui-accent-ink);
 	background: var(--ui-glass-strong);
 	box-shadow:
@@ -276,7 +275,7 @@
 	gap: 2px;
 }
 
-.toolbar-module .note-colors button[aria-pressed="true"] {
+.toolbar-module .note-colors button[aria-pressed='true'] {
 	box-shadow:
 		inset 0 2px 0 var(--ui-gloss),
 		inset 0 0 0 2px var(--ui-accent),
@@ -308,7 +307,7 @@
 }
 
 .toolbar-module .text-options .select-trigger:focus-visible:where(:not([data-pointer-focus])),
-.toolbar-module .text-options .select-trigger[aria-expanded="true"] {
+.toolbar-module .text-options .select-trigger[aria-expanded='true'] {
 	border-color: var(--ui-accent);
 	box-shadow:
 		inset 0 0 0 1px var(--ui-accent),
@@ -320,7 +319,7 @@
 	outline-offset: 2px;
 }
 
-body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"]) .select-content {
+body:has(.toolbar-module .text-options .select-trigger[aria-expanded='true']) .select-content {
 	min-inline-size: min(220px, calc(100vw - 28px));
 	max-inline-size: calc(100vw - 28px);
 	max-block-size: min(var(--radix-select-content-available-height), 65vh, 480px);
@@ -334,14 +333,14 @@ body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"]) .s
 		0 5px 12px -6px var(--ui-shadow);
 }
 
-body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
+body:has(.toolbar-module .text-options .select-trigger[aria-expanded='true'])
 	.select-content
 	.select-item {
 	height: auto;
 	min-block-size: 32px;
 }
 
-body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
+body:has(.toolbar-module .text-options .select-trigger[aria-expanded='true'])
 	.select-content
 	.select-item
 	> span:where(:not(.rt-SelectItemIndicator)) {
@@ -350,7 +349,7 @@ body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
 	max-inline-size: 100%;
 }
 
-body:has(.toolbar-module .text-options .select-trigger[aria-expanded="true"])
+body:has(.toolbar-module .text-options .select-trigger[aria-expanded='true'])
 	.select-content
 	.select-item
 	> span

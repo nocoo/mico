@@ -5,11 +5,11 @@ Docs: [README](README.md) · [Testing & API](docs/testing.md) · [Deployment](do
 
 ## Commands & Pitfalls
 
-- Dependencies: use `pnpm install --frozen-lockfile` only; plain installs via local mirrors rewrite `pnpm-lock.yaml` and fail CI supply-chain checks.
-- Hooks: run `pnpm hooks:install` once per clone to point `core.hooksPath` to `.githooks/`.
-- Local dev: `pnpm dev` (`https://mico.dev.hexly.ai` → `127.0.0.1:7063`) and `pnpm daemon` (`127.0.0.1:37063`); local env variable names live in `.env.example` (MAI routes via Larky Gateway and falls back to `~/.config/larky/keys/mico.env` in `laptop` mode).
-- Cloudflare Worker (`cloudflare.config.ts`, Build Output v1 under `.cloudflare/output/v1/workers/default/`): `pnpm run cf:dev` (`cf dev`), `pnpm run cf:typegen` (`cf workers types`), `pnpm run cf:build` (`cf build`), `pnpm run cf:deploy:check` (`cf deploy --prebuilt --dry-run`), and `pnpm run cf:deploy` (`cf deploy --prebuilt`). Plain `pnpm dev` / `pnpm build` stay on the Node/Docker SPA pipeline (`dist/`).
-- Tests: `pnpm test:unit` (L1), `pnpm test:integration` (L3), `pnpm test:e2e` (L4); never start a dev server before Playwright (it manages its own fixture).
+- Dependencies: use `bun install --frozen-lockfile` only; never set a global registry or leave mirror URLs in `bun.lock` (`rg -c '", "https://' bun.lock` must be `0`).
+- Hooks: run `bun run hooks:install` once per clone to point `core.hooksPath` to `.githooks/`.
+- Local dev: `bun run dev` (`https://mico.dev.hexly.ai` → `127.0.0.1:7063`) and `bun run daemon` (`127.0.0.1:37063`, Node runtime); local env variable names live in `.env.example` (MAI routes via Larky Gateway and falls back to `~/.config/larky/keys/mico.env` in `laptop` mode).
+- Cloudflare Worker (`cloudflare.config.ts`, Build Output v1 under `.cloudflare/output/v1/workers/default/`): `bun run cf:dev` (`cf dev`), `bun run cf:typegen` (`cf workers types`), `bun run cf:build` (`cf build`), `bun run cf:deploy:check` (`cf deploy --prebuilt --dry-run`), and `bun run cf:deploy` (`cf deploy --prebuilt`). Plain `bun run dev` / `bun run build` stay on the Node/Docker SPA pipeline (`dist/`).
+- Checks & tests: `bun run check` (`bun fmt --check` + `bun lint --max-warnings=0` + `bun check`), `bun run test:unit` (L1), `bun run test:integration` (L3), `bun run test:e2e` (L4); never start a dev server before Playwright (it manages its own fixture). Keep `Bun.*` globals out of `src/` runtime code (`Dockerfile` runs `node src/server/index.ts`).
 - Container smoke: `node scripts/container-smoke.ts` supports `apple/container` without Docker Desktop (`MICO_CONTAINER_CLI`, `MICO_CONTAINER_DNS`, `crane`).
 
 ## Invariants
@@ -19,7 +19,7 @@ Docs: [README](README.md) · [Testing & API](docs/testing.md) · [Deployment](do
 - `MICO_RUNTIME=deploy` must come from process env (never `.env`) and keeps AI Settings read-only; invalid `MICO_AUTH_MODE` or Entra config fails closed.
 - Keep deployment IDs, tenant/subscription values, and secrets out of Git.
 - `examples/` are executable specs verified by `scripts/examples.test.ts`; update them alongside API changes.
-- `docs/prototypes/` contains frozen visual references compared by browser tests and is excluded from Biome.
+- `docs/prototypes/` contains frozen visual references compared by browser tests and is excluded from `bun fmt` (`bunfig.toml`).
 - Do not publish, deploy, or alter branch protection without explicit authorization.
 
 ## Quality Exceptions
@@ -27,7 +27,8 @@ Docs: [README](README.md) · [Testing & API](docs/testing.md) · [Deployment](do
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)); `pipeline.yml` also deploys `docs/architecture` to GitHub Pages on `main`.
 
 - `L2 Runtime`: `N/A` (plain Node runtime; `node:sqlite` is exercised in L1 and L3).
-- `L1 Unit`: 90% lines / 85% branches / 90% functions on non-view logic, store, and helpers (excludes `.tsx`, `use*` hooks, static locales, L3 routes).
+- `L1 Unit`: aggregate 90% lines / 90% functions via `base-ci` `lcov_gate.ts` on non-view logic, store, and helpers (excludes `.tsx`, `use*` hooks, static locales, L3 routes; branch coverage is `N/A` in Bun 1.5 LCOV output).
+- `S2 Lint`: `bun lint` does not include Biome's CSS/HTML/secret rules; secrets are enforced by G1 `gitleaks`.
 - `P1 Package`: `enforced` (production Docker build + container smoke check).
 
 ## Skills

@@ -135,14 +135,11 @@ test('lines and paths contribute neither artwork nor bounds', () => {
 })
 
 test('malicious colors are escaped and preview output is bounded', () => {
-	const shapes = Array.from(
-		{ length: 500 },
-		(_, index): Shape => ({
-			...rect,
-			id: String(index),
-			color: index === 0 ? '"><script>\u0001' : rect.color,
-		}),
-	)
+	const shapes = Array.from({ length: 500 }, (_, index): Shape => ({
+		...rect,
+		id: String(index),
+		color: index === 0 ? '"><script>\u0001' : rect.color,
+	}))
 	const svg = decode(canvasPreview(shapes))
 	assert.doesNotMatch(svg, /<script>/)
 	assert.equal(svg.includes('\u0001'), false)

@@ -82,7 +82,7 @@ async function main(args: string[]) {
 
 	if (resource === 'canvas') {
 		if (action === 'list') {
-			let preview = false
+			let preview: boolean
 			;[rest, preview] = takeFlag(rest, '--preview')
 			if (rest.length > 0) throw new Error(usage)
 			result = await request(Number(port), `/api/canvases${preview ? '' : '?previews=0'}`)
@@ -92,7 +92,7 @@ async function main(args: string[]) {
 		if (action === 'create') {
 			let name: string | undefined
 			;[rest, name] = takeOption(rest, '--name')
-			let use = false
+			let use: boolean
 			;[rest, use] = takeFlag(rest, '--use')
 			if (rest.length > 0) throw new Error(usage)
 			result = await request(Number(port), '/api/canvases', {

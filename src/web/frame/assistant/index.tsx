@@ -58,6 +58,7 @@ export function AssistantFrame({
 	onLiveStateChange,
 }: AssistantFrameProps) {
 	const model = useAssistantSession({ state, actions })
+	const { setTab: setAssistantTab, selectLiveProvider } = model
 	const [helperCapturing, setHelperCapturing] = useState(false)
 	const audioHelper = useAudioHelper({
 		active: state.open && model.tab === 'live',
@@ -97,10 +98,10 @@ export function AssistantFrame({
 	useEffect(() => {
 		if (openLiveSignal !== undefined && openLiveSignal !== lastLiveSignal.current) {
 			lastLiveSignal.current = openLiveSignal
-			model.setTab('live')
-			model.selectLiveProvider('mai')
+			setAssistantTab('live')
+			selectLiveProvider('mai')
 		}
-	}, [openLiveSignal, model.setTab, model.selectLiveProvider])
+	}, [openLiveSignal, setAssistantTab, selectLiveProvider])
 
 	const liveEmitTimer = useRef<number | null>(null)
 	const lastLiveMeta = useRef('')

@@ -105,108 +105,116 @@ test('realtime factories are reusable outside Vite and reject missing credential
 	}
 })
 
-test('realtime factories isolate malformed frames on missing-key and failed-upstream paths', {
-	timeout: 5000,
-}, async () => {
-	for (const configured of [false, true]) {
-		const fail = (): WebSocket => {
-			throw new Error('Unavailable')
-		}
-		for (const [proxy, path] of [
-			[
-				createMaiProxy({
-					baseUrl: 'https://larky.example.com/mai',
-					apiKey: configured ? 'lky_test_secret' : '',
-					deployment: '',
-					createUpstream: fail,
-				}),
-				MAI_LOCAL_PATH,
-			],
-			[
-				createMossProxy({
-					url: DEFAULT_MOSS_URL,
-					apiKey: configured ? 'test' : '',
-					createUpstream: fail,
-				}),
-				MOSS_LOCAL_PATH,
-			],
-		] as const) {
-			const { server, url } = await listen(proxy)
-			const socket = connectSocket(Number(new URL(url).port), '127.0.0.1')
-			try {
-				await once(socket, 'connect')
-				const closed = once(socket, 'close')
-				const key = Buffer.from('the sample nonce').toString('base64')
-				socket.write(
-					`GET ${path} HTTP/1.1\r\nHost: ${ALLOWED_HOST}\r\nOrigin: ${ALLOWED_ORIGIN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`,
-				)
-				const [handshake] = await once(socket, 'data')
-				assert.match(handshake.toString(), /101 Switching Protocols/)
-				socket.write(Buffer.from([0x81, 0x01, 0x61]))
-				socket.resume()
-				await closed
-				assert.equal(server.listening, true)
-			} finally {
-				socket.destroy()
-				await stop(proxy, server)
+test(
+	'realtime factories isolate malformed frames on missing-key and failed-upstream paths',
+	{
+		timeout: 5000,
+	},
+	async () => {
+		for (const configured of [false, true]) {
+			const fail = (): WebSocket => {
+				throw new Error('Unavailable')
+			}
+			for (const [proxy, path] of [
+				[
+					createMaiProxy({
+						baseUrl: 'https://larky.example.com/mai',
+						apiKey: configured ? 'lky_test_secret' : '',
+						deployment: '',
+						createUpstream: fail,
+					}),
+					MAI_LOCAL_PATH,
+				],
+				[
+					createMossProxy({
+						url: DEFAULT_MOSS_URL,
+						apiKey: configured ? 'test' : '',
+						createUpstream: fail,
+					}),
+					MOSS_LOCAL_PATH,
+				],
+			] as const) {
+				const { server, url } = await listen(proxy)
+				const socket = connectSocket(Number(new URL(url).port), '127.0.0.1')
+				try {
+					await once(socket, 'connect')
+					const closed = once(socket, 'close')
+					const key = Buffer.from('the sample nonce').toString('base64')
+					socket.write(
+						`GET ${path} HTTP/1.1\r\nHost: ${ALLOWED_HOST}\r\nOrigin: ${ALLOWED_ORIGIN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`,
+					)
+					const [handshake] = await once(socket, 'data')
+					assert.match(handshake.toString(), /101 Switching Protocols/)
+					socket.write(Buffer.from([0x81, 0x01, 0x61]))
+					socket.resume()
+					await closed
+					assert.equal(server.listening, true)
+				} finally {
+					socket.destroy()
+					await stop(proxy, server)
+				}
 			}
 		}
-	}
-})
+	},
+)
 
-test('MAI forwards frames through Larky gateway and safely closes on long Unicode upstream errors', {
-	timeout: 5000,
-}, async () => {
-	assert.equal(
-		buildMaiRealtimeWsUrl('https://larky.example.com/mai/'),
-		'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription',
-	)
-	assert.equal(
-		buildMaiRealtimeWsUrl('http://127.0.0.1:37071/mai'),
-		'ws://127.0.0.1:37071/mai/mai/v1/realtime?intent=transcription',
-	)
-	const upstreamServer = new WebSocketServer({ host: '127.0.0.1', port: 0 })
-	await once(upstreamServer, 'listening')
-	const address = upstreamServer.address()
-	assert.ok(address && typeof address !== 'string')
-	let upstream: WebSocket | undefined
-	const config = loadAiConfig({
-		LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
-		LARKY_API_KEY: 'lky_test_secret',
-	})
-	assert.equal(config.mai.deployment, '')
-	const proxy = createMaiProxy({
-		...config.mai,
-		createUpstream(url, options) {
-			assert.equal(url, 'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription')
-			assert.equal(options.headers['api-key'], 'lky_test_secret')
-			upstream = new WebSocket(`ws://127.0.0.1:${address.port}`)
-			return upstream
-		},
-	})
-	const { server, url } = await listen(proxy)
-	const connected = once(upstreamServer, 'connection')
-	const client = connect(url, MAI_LOCAL_PATH)
-	try {
-		await once(client, 'open')
-		const [peer] = await connected
-		const forwarded = once(peer as WebSocket, 'message')
-		client.send('audio')
-		const [message] = await forwarded
-		assert.equal(message.toString(), 'audio')
-		const closed = once(client, 'close')
-		assert.ok(upstream)
-		upstream.emit('error', new Error('语音服务不可用'.repeat(100)))
-		const [code, reason] = await closed
-		assert.equal(code, 1011)
-		assert.equal(reason.toString(), 'MAI upstream unavailable')
-	} finally {
-		client.terminate()
-		await stop(proxy, server)
-		for (const peer of upstreamServer.clients) peer.terminate()
-		await new Promise<void>((resolve) => upstreamServer.close(() => resolve()))
-	}
-})
+test(
+	'MAI forwards frames through Larky gateway and safely closes on long Unicode upstream errors',
+	{
+		timeout: 5000,
+	},
+	async () => {
+		assert.equal(
+			buildMaiRealtimeWsUrl('https://larky.example.com/mai/'),
+			'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription',
+		)
+		assert.equal(
+			buildMaiRealtimeWsUrl('http://127.0.0.1:37071/mai'),
+			'ws://127.0.0.1:37071/mai/mai/v1/realtime?intent=transcription',
+		)
+		const upstreamServer = new WebSocketServer({ host: '127.0.0.1', port: 0 })
+		await once(upstreamServer, 'listening')
+		const address = upstreamServer.address()
+		assert.ok(address && typeof address !== 'string')
+		let upstream: WebSocket | undefined
+		const config = loadAiConfig({
+			LARKY_MAI_BASE_URL: 'https://larky.example.com/mai',
+			LARKY_API_KEY: 'lky_test_secret',
+		})
+		assert.equal(config.mai.deployment, '')
+		const proxy = createMaiProxy({
+			...config.mai,
+			createUpstream(url, options) {
+				assert.equal(url, 'wss://larky.example.com/mai/mai/v1/realtime?intent=transcription')
+				assert.equal(options.headers['api-key'], 'lky_test_secret')
+				upstream = new WebSocket(`ws://127.0.0.1:${address.port}`)
+				return upstream
+			},
+		})
+		const { server, url } = await listen(proxy)
+		const connected = once(upstreamServer, 'connection')
+		const client = connect(url, MAI_LOCAL_PATH)
+		try {
+			await once(client, 'open')
+			const [peer] = await connected
+			const forwarded = once(peer as WebSocket, 'message')
+			client.send('audio')
+			const [message] = await forwarded
+			assert.equal(message.toString(), 'audio')
+			const closed = once(client, 'close')
+			assert.ok(upstream)
+			upstream.emit('error', new Error('语音服务不可用'.repeat(100)))
+			const [code, reason] = await closed
+			assert.equal(code, 1011)
+			assert.equal(reason.toString(), 'MAI upstream unavailable')
+		} finally {
+			client.terminate()
+			await stop(proxy, server)
+			for (const peer of upstreamServer.clients) peer.terminate()
+			await new Promise<void>((resolve) => upstreamServer.close(() => resolve()))
+		}
+	},
+)
 
 test('realtime factories reject foreign origins before creating upstreams', async () => {
 	let upstreamCalls = 0

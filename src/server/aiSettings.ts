@@ -147,7 +147,9 @@ export class AiSettingsStore {
 			this.chatReasoning = chatReasoning
 			try {
 				chmodSync(path, 0o600)
-			} catch {}
+			} catch {
+				// Best-effort permission tightening
+			}
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.loadError = true
 		}

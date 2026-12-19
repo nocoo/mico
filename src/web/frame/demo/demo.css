@@ -133,7 +133,7 @@
 	border-color: color-mix(in oklch, var(--ui-accent) 30%, transparent);
 }
 
-.demo-switch[aria-checked="true"] {
+.demo-switch[aria-checked='true'] {
 	border-color: transparent;
 	background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent-lo));
 	box-shadow:
@@ -153,7 +153,7 @@
 	transition: transform var(--identity-motion-fast, 160ms) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.demo-switch[aria-checked="true"] .demo-switch-thumb {
+.demo-switch[aria-checked='true'] .demo-switch-thumb {
 	transform: translateX(18px);
 }
 

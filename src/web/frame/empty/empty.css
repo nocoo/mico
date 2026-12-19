@@ -12,14 +12,14 @@
 	min-height: 316px;
 	color: var(--ui-ink);
 	font:
-		13px / 1.5 "Segoe UI Variable Text",
-		"Segoe UI",
+		13px / 1.5 'Segoe UI Variable Text',
+		'Segoe UI',
 		system-ui,
 		-apple-system,
-		"PingFang SC",
-		"Microsoft YaHei UI",
-		"Microsoft YaHei",
-		"Noto Sans SC",
+		'PingFang SC',
+		'Microsoft YaHei UI',
+		'Microsoft YaHei',
+		'Noto Sans SC',
 		sans-serif;
 	text-align: center;
 	pointer-events: none;
@@ -55,7 +55,7 @@
 	animation: frame-empty-wobble 5s ease-in-out infinite;
 }
 .frame-empty-orb i::before {
-	content: "";
+	content: '';
 	position: absolute;
 	inset: 2px;
 	border-radius: inherit;
@@ -162,7 +162,7 @@
 	text-shadow: 0 1px 1px oklch(0.4 0.2 280 / 0.5);
 }
 .frame-empty-primary::before {
-	content: "";
+	content: '';
 	position: absolute;
 	inset-inline: 7px;
 	top: 3px;

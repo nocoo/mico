@@ -210,18 +210,18 @@ export function useMossViewModel({
 						})
 				: undefined
 
-		let session: MossLiveSession
+		const created: { session?: MossLiveSession } = {}
 		const onEvent = (event: MossLiveEvent) => {
-			if (sessionRef.current !== session) return
+			if (!created.session || sessionRef.current !== created.session) return
 			if (event.type === 'status') {
 				if (event.phase === 'idle') {
 					sessionRef.current = null
-					session.stop()
+					created.session.stop()
 				}
 				setPhase(event.phase)
 			} else if (event.type === 'error') {
 				sessionRef.current = null
-				session.stop()
+				created.session.stop()
 				setDetail(event.message)
 				setPhase('error')
 			} else if (event.type === 'warning') {
@@ -238,12 +238,13 @@ export function useMossViewModel({
 				if (waveRef.current) drawWave(waveRef.current, peaks.current, 1, [], 1)
 			}
 		}
-		session = new MossLiveSession({
+		const session = new MossLiveSession({
 			canvasId,
 			selection: [...selectedIds],
 			onEvent,
 			captureFactory: helperCapture,
 		})
+		created.session = session
 		sessionRef.current = session
 		void session.start().catch((error: unknown) => {
 			if (sessionRef.current !== session) return

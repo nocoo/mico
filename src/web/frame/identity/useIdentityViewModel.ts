@@ -56,19 +56,20 @@ export function useIdentityViewModel({
 		if (panelRef.current) panelRef.current.inert = !state.canvasesOpen
 	}, [state.canvasesOpen])
 
+	const { closeCanvases } = actions
 	useEffect(() => {
 		if (!state.canvasesOpen) return
 		const onPointerDown = (event: PointerEvent) => {
 			const target = event.target
 			if (!(target instanceof Element)) return
 			if (target.closest('[data-canvas-panel], [data-canvas-toggle]')) return
-			actions.closeCanvases()
+			closeCanvases()
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return
 			event.preventDefault()
 			event.stopPropagation()
-			actions.closeCanvases()
+			closeCanvases()
 			window.requestAnimationFrame(() => {
 				document.querySelector<HTMLButtonElement>('[data-canvas-toggle="true"]')?.focus()
 			})
@@ -79,7 +80,7 @@ export function useIdentityViewModel({
 			document.removeEventListener('pointerdown', onPointerDown)
 			document.removeEventListener('keydown', onKeyDown)
 		}
-	}, [state.canvasesOpen, actions.closeCanvases])
+	}, [state.canvasesOpen, closeCanvases])
 
 	useEffect(() => {
 		if (!interaction.renamingId) return
