@@ -57,7 +57,7 @@
 	"devDependencies": {
 		"@ai-sdk/provider": "4.0.43",
 		"@cloudflare/vite-plugin": "2.2.0",
-		"@playwright/test": "1.66.0",
+		"@playwright/test": "1.66.1",
 		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
 		"@types/react": "^19.3.4",
