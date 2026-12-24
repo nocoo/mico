@@ -37,7 +37,7 @@
 		"hooks:install": "sh scripts/install-hooks.sh"
 	},
 	"dependencies": {
-		"@ai-sdk/azure": "4.0.138",
+		"@ai-sdk/azure": "4.0.152",
 		"@ai-sdk/openai-compatible": "3.0.109",
 		"@ai-sdk/react": "4.0.211",
 		"@azure/identity": "4.14.1",
@@ -66,7 +66,7 @@
 		"@types/ws": "^8.18.2",
 		"@vitejs/plugin-react": "^6.3.1",
 		"cf": "1.2.0",
-		"vite": "^8.4.4"
+		"vite": "^8.4.5"
 	},
 	"overrides": {
 		"@ai-sdk/provider": "4.0.43"
