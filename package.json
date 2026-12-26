@@ -38,7 +38,7 @@
 	},
 	"dependencies": {
 		"@ai-sdk/azure": "4.0.152",
-		"@ai-sdk/openai-compatible": "3.0.109",
+		"@ai-sdk/openai-compatible": "3.0.112",
 		"@ai-sdk/react": "4.0.211",
 		"@azure/identity": "4.14.1",
 		"@azure/msal-browser": "5.32.0",
