@@ -151,18 +151,29 @@ try {
 		png,
 	)
 	assert.match(
-		compose('exec', '-T', 'mico', 'node', 'src/cli/index.ts', 'board', 'get'),
+		compose('exec', '-T', 'mico', '/app/mico', '--cli', 'board', 'get'),
 		/Docker persistence verified/,
 	)
-	assert.equal(compose('exec', '-T', 'mico', 'id', '-u').trim(), '1000')
-	compose(
-		'exec',
-		'-T',
-		'mico',
-		'node',
-		'-e',
-		"const fs=require('node:fs'); if(fs.existsSync('/app/.env')||fs.existsSync('/app/node_modules/vite')) process.exit(1); if((fs.statSync('/home/node/.config/mico/settings.json').mode&511)!==384) process.exit(1)",
+	assert.equal(compose('exec', '-T', 'mico', '/app/mico', '--uid').trim(), '1000')
+	compose('exec', '-T', 'mico', '/app/mico', '--healthcheck')
+	const mode = spawnSync(
+		'docker',
+		[
+			'run',
+			'--rm',
+			'-v',
+			`${project}_mico-settings:/settings:ro`,
+			'--entrypoint',
+			'stat',
+			'oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d',
+			'-c',
+			'%a',
+			'/settings/settings.json',
+		],
+		{ encoding: 'utf8', timeout: 60_000 },
 	)
+	assert.equal(mode.status, 0, mode.stderr)
+	assert.equal(mode.stdout.trim(), '600')
 
 	browser = await chromium.launch({ channel: 'chrome', headless: true })
 	const reloaded = await browser.newPage({

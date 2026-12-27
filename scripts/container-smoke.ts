@@ -11,6 +11,8 @@ import WebSocket from 'ws'
 import { DOCKER_PORT } from '../src/shared/config.ts'
 import type { Board, CanvasSnapshot } from '../src/shared/types.ts'
 
+const BUILDER_IMAGE =
+	'oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d'
 const project = `mico-csmoke-${randomUUID().slice(0, 8)}`
 const image = `${project}:local`
 const dataVolume = `${project}-data`
@@ -164,7 +166,7 @@ try {
 		`${settingsVolume}:/home/node/.config/mico`,
 		'--entrypoint',
 		'chown',
-		image,
+		BUILDER_IMAGE,
 		'-R',
 		'1000:1000',
 		'/data',
@@ -276,17 +278,28 @@ try {
 		png,
 	)
 	assert.match(
-		container(['exec', containerName, 'node', 'src/cli/index.ts', 'board', 'get']),
+		container(['exec', containerName, '/app/mico', '--cli', 'board', 'get']),
 		/Container persistence verified/,
 	)
-	assert.equal(container(['exec', containerName, 'id', '-u']).trim(), '1000')
-	container([
-		'exec',
-		containerName,
-		'node',
-		'-e',
-		"const fs=require('node:fs'); if(fs.existsSync('/app/.env')||fs.existsSync('/app/node_modules/vite')) process.exit(1); if((fs.statSync('/home/node/.config/mico/settings.json').mode&511)!==384) process.exit(1)",
-	])
+	assert.equal(container(['exec', containerName, '/app/mico', '--uid']).trim(), '1000')
+	container(['exec', containerName, '/app/mico', '--healthcheck'])
+	assert.equal(
+		container([
+			'run',
+			'--rm',
+			'--platform',
+			'linux/amd64',
+			'-v',
+			`${settingsVolume}:/settings:ro`,
+			'--entrypoint',
+			'stat',
+			BUILDER_IMAGE,
+			'-c',
+			'%a',
+			'/settings/settings.json',
+		]).trim(),
+		'600',
+	)
 
 	console.log(`Apple container smoke passed. Artifacts: ${artifacts}`)
 } finally {

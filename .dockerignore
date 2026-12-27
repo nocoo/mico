@@ -10,6 +10,7 @@
 !src/**
 !scripts/
 scripts/**
+!scripts/container-main.ts
 !scripts/generate-image.ts
 !scripts/verify-managed-ai.ts
 !public/

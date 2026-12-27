@@ -1,6 +1,6 @@
 # Local Docker deployment
 
-Mico runs as one non-root Node.js container: the Vite production bundle, HTTP API, canvas WebSocket, MAI transcription proxy and MOSS Live proxy share port `47063`. Vite is a build dependency only. SQLite uses Node's built-in driver; no database container is needed.
+Mico runs as one non-root distroless container executing a compiled Bun 1.5 AOT binary (`/app/mico`): the Vite production bundle, HTTP API, canvas WebSocket, MAI transcription proxy and MOSS Live proxy share port `47063`. Vite is a build dependency only. SQLite uses the built-in `node:sqlite` driver; no database container or runtime `node_modules` is needed.
 
 ## Start
 
@@ -16,10 +16,10 @@ Open <http://127.0.0.1:47063/> or <http://localhost:47063/>. Loopback HTTP is a 
 docker compose ps
 curl --fail http://127.0.0.1:47063/api/live
 docker compose logs --tail=100 mico
-docker compose exec mico node src/cli/index.ts canvas list
+docker compose exec mico /app/mico --cli canvas list
 ```
 
-The image builds from the frozen lockfile using Node.js `26.15.1` and pnpm `12.18.0`. Package downloads default to the Microsoft npm mirror so builds work on the development machine's restricted network. To use another reachable registry:
+The image builds from the frozen `bun.lock` using Bun `1.5.0` and packages `/app/mico` + `/app/dist` onto `gcr.io/distroless/cc-debian13:nonroot` (UID `1000:1000`, `HOME=/home/node`). Package downloads default to the Microsoft npm mirror so builds work on the development machine's restricted network. To use another reachable registry:
 
 ```sh
 NPM_REGISTRY=https://your-npm-mirror.example/ docker compose build

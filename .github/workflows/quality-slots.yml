@@ -275,13 +275,16 @@ jobs:
             mico:p1
 
           for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:47063/api/live | grep -q '"status":"ok"'; then
+            live_out=$(curl -fsS http://127.0.0.1:47063/api/live || true)
+            if grep -q '"status":"ok"' <<<"$live_out"; then
               break
             fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:47063/api/live | grep -q '"status":"ok"'
-          curl -fsS http://127.0.0.1:47063/ | grep -q '<title>'
+          live_out=$(curl -fsS http://127.0.0.1:47063/api/live)
+          grep -q '"status":"ok"' <<<"$live_out"
+          home_out=$(curl -fsS http://127.0.0.1:47063/)
+          grep -q '<title>' <<<"$home_out"
 
           curl -fsS http://127.0.0.1:47063/api/state | python3 -c "
           import json, sys
@@ -295,7 +298,8 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"operations":[{"type":"create","shape":{"id":"p1-note","type":"note","x":100,"y":100,"w":160,"h":120,"color":"#fff8d4","text":"P1 smoke verified"}}]}' >/dev/null
 
-          curl -fsS http://127.0.0.1:47063/api/board | grep -q 'P1 smoke verified'
+          board_http=$(curl -fsS http://127.0.0.1:47063/api/board)
+          grep -q 'P1 smoke verified' <<<"$board_http"
 
           for blocked in /.env /package.json /src/server/index.ts /api/missing; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:47063${blocked}")
@@ -304,9 +308,12 @@ jobs:
           evil_code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://evil.example' http://127.0.0.1:47063/api/state)
           test "$evil_code" = "403"
 
-          test "$(docker exec "$CONTAINER_NAME" id -u)" = "1000"
-          docker exec "$CONTAINER_NAME" node src/cli/index.ts board get | grep -q 'P1 smoke verified'
-          docker exec "$CONTAINER_NAME" node -e "const fs=require('node:fs'); if(fs.existsSync('/app/.env')||fs.existsSync('/app/node_modules/vite')) process.exit(1)"
+          uid_out=$(docker exec "$CONTAINER_NAME" /app/mico --uid)
+          test "$uid_out" = "1000"
+          docker exec "$CONTAINER_NAME" /app/mico --healthcheck
+          board_out=$(docker exec "$CONTAINER_NAME" /app/mico --cli board get)
+          grep -q 'P1 smoke verified' <<<"$board_out"
+          test "$(docker inspect --format '{{.Config.User}}' "$CONTAINER_NAME")" = "1000:1000"
       - name: Record tested SHA
         id: record-sha
         if: always()

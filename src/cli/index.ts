@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DAEMON_PORT } from '../shared/config.ts'
 
 const usage = `Usage:
@@ -60,7 +62,7 @@ async function request(port: number, path: string, init: RequestInit = {}): Prom
 	return result
 }
 
-async function main(args: string[]) {
+export async function runCli(args: string[]): Promise<void> {
 	if (args.length === 0 || (args.length === 1 && ['--help', '-h'].includes(args[0]))) {
 		console.log(usage)
 		return
@@ -206,7 +208,10 @@ async function main(args: string[]) {
 	throw new Error(usage)
 }
 
-main(process.argv.slice(2)).catch((error: unknown) => {
-	console.error(error instanceof Error ? error.message : String(error))
-	process.exitCode = 1
-})
+const entry = process.argv[1] ? resolve(process.argv[1]) : undefined
+if (entry === fileURLToPath(import.meta.url)) {
+	runCli(process.argv.slice(2)).catch((error: unknown) => {
+		console.error(error instanceof Error ? error.message : String(error))
+		process.exitCode = 1
+	})
+}

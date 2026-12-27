@@ -92,7 +92,7 @@ export class ImageGenerationService {
 	private readonly broadcast: (event: unknown) => void
 	private readonly generator?: ImageGenerator
 	private readonly env: NodeJS.ProcessEnv
-	private readonly scriptPath: string
+	private readonly scriptArgs: string[]
 	private readonly timeoutMs: number
 	private busyJobId: string | undefined
 	private latestJobId: string | undefined
@@ -114,9 +114,11 @@ export class ImageGenerationService {
 			AZURE_OPENAI_API_KEY: config.apiKey,
 			AZURE_OPENAI_IMAGE_MODEL: config.model,
 		}
-		this.scriptPath =
-			options.scriptPath ??
-			fileURLToPath(new URL('../../scripts/generate-image.ts', import.meta.url))
+		this.scriptArgs = options.scriptPath
+			? [options.scriptPath]
+			: import.meta.url.includes('$bunfs')
+				? ['--generate-image']
+				: [fileURLToPath(new URL('../../scripts/generate-image.ts', import.meta.url))]
 		this.timeoutMs = options.timeoutMs ?? 185_000
 	}
 
@@ -338,7 +340,7 @@ export class ImageGenerationService {
 		aspect: ImageAspect
 	}): Promise<Uint8Array> {
 		return new Promise((resolvePromise, reject) => {
-			const child = spawn(process.execPath, [this.scriptPath], {
+			const child = spawn(process.execPath, this.scriptArgs, {
 				env: this.env,
 				stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
 			})

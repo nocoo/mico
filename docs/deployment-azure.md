@@ -114,7 +114,7 @@ az containerapp logs show \
 
 With Entra enabled, the anonymous state request must return 401. Check the login page, real Microsoft sign-in, drawing, refresh, WebSocket updates and logout in a browser. Real login is a separate manual gate; HTTP health alone is not end-to-end acceptance.
 
-For a provider-free preview, verify AI remains disabled. For an enabled managed profile, verify Chat tool writes, live/recorded MAI transcription and disabled MOSS. Do not copy the host's provider credentials or local gateway URL into the app. Paid-provider checks require explicit authorization and synthetic input; `node scripts/verify-managed-ai.ts --confirm-provider-usage --audio <pcm16-file>` runs an isolated loopback daemon/database inside the actual managed-identity container and cleans up only that test's resources. Never disable authentication on the public app to run a probe.
+For a provider-free preview, verify AI remains disabled. For an enabled managed profile, verify Chat tool writes, live/recorded MAI transcription and disabled MOSS. Do not copy the host's provider credentials or local gateway URL into the app. Paid-provider checks require explicit authorization and synthetic input; `/app/mico --verify-managed-ai --confirm-provider-usage --audio <pcm16-file>` runs an isolated loopback daemon/database inside the actual managed-identity container and cleans up only that test's resources. Never disable authentication on the public app to run a probe.
 
 Use short container-console startup commands. Azure CLI embeds `--command` into the console URL; large inline scripts/audio can hit the gateway URL limit. Transfer larger test input through the authorized console's stdin rather than putting it or credentials into command URLs.
 
