@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.9.3
+
+- Compile the container runtime into a Bun 1.5 AOT multicall binary (`/app/mico`) on `gcr.io/distroless/cc-debian13:nonroot` (`USER 1000:1000`, `HOME=/home/node`), replacing the Node 26 runtime image and runtime `node_modules`.
+- Add `scripts/container-main.ts` (`--healthcheck`, `--uid`, `--cli`, `--generate-image`, `--verify-managed-ai`) and `$bunfs`-aware image generation subprocess dispatch while keeping `src/` free of `Bun.*` globals.
+- Update `Dockerfile`, `.dockerignore`, `P1: Package` workflow checks, Docker/Apple container smoke scripts, and deployment docs to match the distroless single-binary runtime.
+
 ## v0.9.2
 
 - Migrate toolchain from pnpm and Biome to Bun 1.5 (`bun.lock`, `bunfig.toml`, native format/lint/typecheck/test), and update Dockerfile, Git hooks, and CI workflows.
