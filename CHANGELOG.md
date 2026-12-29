@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.9.4
+
+- Align `/api/live` with `system1-live` in both the Cloudflare Worker (`src/cloudflare/live.ts`) and Node/Docker server (`src/server/index.ts`): add `Cache-Control: no-store`, `Content-Type: application/json; charset=utf-8`, `X-Robots-Tag: noindex`, and `X-Content-Type-Options: nosniff`; check `BOARDS` and `IMAGES` binding existence without waking Durable Object stubs; enforce a 2,000 ms deadline and `503` `status: "down"` on storage failure; add unit and integration tests.
+
 ## v0.9.3
 
 - Compile the container runtime into a Bun 1.5 AOT multicall binary (`/app/mico`) on `gcr.io/distroless/cc-debian13:nonroot` (`USER 1000:1000`, `HOME=/home/node`), replacing the Node 26 runtime image and runtime `node_modules`.
