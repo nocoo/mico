@@ -20,7 +20,7 @@ Docs: [README](README.md) · [Testing & API](docs/testing.md) · [Deployment](do
 - Keep deployment IDs, tenant/subscription values, and secrets out of Git.
 - `examples/` are executable specs verified by `scripts/examples.test.ts`; update them alongside API changes.
 - `docs/prototypes/` contains frozen visual references compared by browser tests and is excluded from `bun fmt` (`bunfig.toml`).
-- Do not publish, deploy, or alter branch protection without explicit authorization.
+- Do not publish, deploy, or alter branch protection without explicit authorization. For `/api/live` and monitoring setup, use `system1-live`.
 
 ## Quality Exceptions
 

@@ -1,9 +1,9 @@
-import manifest from '../../package.json' with { type: 'json' }
 import { errorResponse, isCoreBoardPath, jsonResponse, knownApiPath } from '../server/coreRouter.ts'
 import { DEMO_TENANT } from '../server/store-core.ts'
 import { DEFAULT_CHAT_REASONING, DEFAULT_LECTURE_REASONING } from '../shared/aiReasoning.ts'
 import { publicRuntimeContract } from '../shared/runtime.ts'
 import { BoardDurableObject } from './boardDo.ts'
+import { handleCfLive } from './live.ts'
 import {
 	type CloudflareEnv,
 	isAllowedCfHost,
@@ -66,7 +66,7 @@ export default {
 					Allow: 'GET, OPTIONS',
 				})
 			}
-			return jsonResponse(200, { status: 'ok', version: manifest.version }, corsOrigin)
+			return handleCfLive(env, corsOrigin)
 		}
 
 		if (pathname === '/api/runtime') {

@@ -85,6 +85,10 @@ test('HTTPS-origin subscribers receive API writes and reconnect to the latest bo
 			assert.deepEqual(initialEvent.board, { revision: 0, shapes: [] })
 			const live = await fetch(`${url}/api/live`, { headers })
 			assert.equal(live.status, 200)
+			assert.equal(live.headers.get('content-type'), 'application/json; charset=utf-8')
+			assert.equal(live.headers.get('cache-control'), 'no-store')
+			assert.equal(live.headers.get('x-robots-tag'), 'noindex')
+			assert.equal(live.headers.get('x-content-type-options'), 'nosniff')
 			assert.deepEqual(await live.json(), { status: 'ok', version: manifest.version })
 			const wrongMethod = await fetch(`${url}/api/live`, { method: 'POST', headers })
 			assert.equal(wrongMethod.status, 405)
@@ -154,9 +158,13 @@ test('health rejects failed storage initialization and cleanup still closes the 
 		const url = `http://127.0.0.1:${address.port}`
 		const health = await fetch(`${url}/api/live`)
 		assert.equal(health.status, 503)
+		assert.equal(health.headers.get('content-type'), 'application/json; charset=utf-8')
+		assert.equal(health.headers.get('cache-control'), 'no-store')
+		assert.equal(health.headers.get('x-robots-tag'), 'noindex')
+		assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
 		assert.deepEqual(await health.json(), {
-			error: 'UNAVAILABLE',
-			message: 'Storage initialization failed',
+			status: 'down',
+			version: manifest.version,
 		})
 		assert.equal((await fetch(`${url}/api/state`)).status, 500)
 		await daemon.close()

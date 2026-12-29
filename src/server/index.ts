@@ -78,6 +78,23 @@ function parsePort(env: NodeJS.ProcessEnv): number {
 }
 
 const MAX_AUTH_JSON_BYTES = 64 * 1024
+const LIVE_TIMEOUT_MS = 2_000
+
+async function withDeadline<T>(promise: Promise<T>, deadline: number): Promise<T> {
+	const remaining = deadline - Date.now()
+	if (remaining <= 0) throw new Error('live_timeout')
+	let timer: ReturnType<typeof setTimeout> | undefined
+	try {
+		return await Promise.race([
+			promise,
+			new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error('live_timeout')), remaining)
+			}),
+		])
+	} finally {
+		if (timer !== undefined) clearTimeout(timer)
+	}
+}
 
 function readRaw(
 	req: IncomingMessage,
@@ -815,10 +832,17 @@ export function createDaemon(
 					sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed', origin)
 					return
 				}
+				res.setHeader('Cache-Control', 'no-store')
+				res.setHeader('X-Content-Type-Options', 'nosniff')
+				res.setHeader('X-Robots-Tag', 'noindex')
 				try {
-					await boards.waitUntilReady()
-				} catch {
-					sendError(res, 503, 'UNAVAILABLE', 'Storage initialization failed', origin)
+					await withDeadline(boards.waitUntilReady(), Date.now() + LIVE_TIMEOUT_MS)
+				} catch (err) {
+					console.error(
+						'live_check_storage_failed',
+						err instanceof Error ? err.message : String(err),
+					)
+					sendJson(res, 503, { status: 'down', version: manifest.version }, origin)
 					return
 				}
 				sendJson(res, 200, { status: 'ok', version: manifest.version }, origin)
