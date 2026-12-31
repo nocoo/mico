@@ -69,6 +69,7 @@
 		"vite": "^8.4.6"
 	},
 	"overrides": {
-		"@ai-sdk/provider": "4.0.43"
+		"@ai-sdk/provider": "4.0.43",
+		"ws": "^8.23.4"
 	}
 }
